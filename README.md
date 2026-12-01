@@ -12,8 +12,9 @@ Weekend gap cover markets for tokenized stocks. The full specification is in
 Mock contracts and `GapMarket` are written, with unit, fuzz, invariant and scenario
 tests (`forge test -vv`, `forge coverage`). An internal security review is in
 `test/GapMarket.audit.t.sol`; it is not an independent audit. Some limits are accepted
-and one question about weekend feed updates is still open (spec section 4.3). Deploy
-scripts, keeper, data script and web app are not done yet.
+and one question about weekend feed updates is still open (spec section 4.3). Deploy and
+simulation scripts are written and tested locally; nothing has been deployed to a live
+network. The keeper, data script and web app are not done yet.
 
 ## Layout
 
@@ -39,8 +40,47 @@ If `lib/` is missing, restore it:
 forge install --no-git OpenZeppelin/openzeppelin-contracts@v5.1.0 foundry-rs/forge-std@v1.17.0
 ```
 
-## Build
+## Build and test
 
 ```bash
 forge build
+forge test
 ```
+
+## Deploy to a test network
+
+Test networks only. The scripts refuse any chain except 31337 (anvil), 46630 (Robinhood
+Chain Testnet) and 421614 (Arbitrum Sepolia). Run these in Git Bash.
+
+1. Make two **new** test wallets and fund both from the
+   [faucet](https://faucet.testnet.chain.robinhood.com).
+2. `cp .env.example .env`, then fill in `PRIVATE_KEY` and `MAKER_PRIVATE_KEY`.
+3. Dry run (sends nothing), then deploy:
+
+   ```bash
+   set -a; source .env; set +a
+   forge script script/Deploy.s.sol --rpc-url "$RPC_URL"
+   forge script script/Deploy.s.sol --rpc-url "$RPC_URL" --broadcast --slow
+   ```
+
+   The broadcast writes `web/src/config/deployments.json`.
+4. Put the printed `GapMarket` address into `GAP_MARKET_ADDRESS` in `.env`.
+
+## Simulate a weekend
+
+A live chain cannot skip 40 hours, so Friday's price is dated in the past and the run has
+two phases. Trading stays open for 10 minutes between them.
+
+```bash
+set -a; source .env; set +a
+forge script script/SimulateWeekend.s.sol --sig "friday()" --rpc-url "$RPC_URL" --broadcast --slow
+# wait until the 10 minutes have passed
+forge script script/SimulateWeekend.s.sol --sig "monday()" --rpc-url "$RPC_URL" --broadcast --slow
+```
+
+`friday()` opens a weekend per stock, offers "down 5%" cover and fills the NVDA offer
+(odds 12%). `monday()` moves NVDA down 8%, settles, cancels the unsold offers and redeems
+every winning token. It is safe to run again after a failure.
+
+Locally, use `anvil`'s test accounts and skip the wait with
+`cast rpc evm_increaseTime 600` then `cast rpc evm_mine`.

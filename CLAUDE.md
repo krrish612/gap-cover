@@ -38,6 +38,13 @@ gstack:verify: forge build && forge lint && forge test
   `balance == open YES * UNIT + settled unredeemed winners * UNIT + voided unredeemed (YES + NO) * UNIT / 2`
 - Never commit a private key. Keys come from environment variables and are never printed.
 
+## Scripts
+
+- `script/` runs only on chains 31337, 46630 and 421614. Keep that guard.
+- Read keys with `TestnetScript._envKey`. Never pass a key to `vm.parseUint` or log it:
+  `-vvvv` traces print cheatcode arguments.
+- `deployments.json` is written only on `--broadcast`.
+
 ## Working conventions
 
 - Write a failing test before changing contract behaviour.

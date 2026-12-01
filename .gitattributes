@@ -1,3 +1,5 @@
 # gstack's check runner cannot read the `gstack:verify:` line from a file with CRLF
 # endings, which core.autocrlf=true would otherwise produce on Windows.
 CLAUDE.md text eol=lf
+# `.env` is loaded with `source`, where a trailing CR would become part of each value.
+.env.example text eol=lf
