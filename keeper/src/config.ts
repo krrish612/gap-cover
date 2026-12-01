@@ -12,6 +12,21 @@ export interface Config {
   market: Address;
   account: PrivateKeyAccount;
   expectedChainId: number | undefined;
+  /** How many rounds a settlement search may read in each direction. */
+  maxRoundWalk: number;
+}
+
+const DEFAULT_ROUND_WALK = 500;
+const MAX_ROUND_WALK_LIMIT = 100_000;
+
+function toRoundWalk(raw: string | undefined): number {
+  const value = raw?.trim();
+  if (!value) return DEFAULT_ROUND_WALK;
+  const rounds = /^\d+$/.test(value) ? Number(value) : 0;
+  if (rounds < 1 || rounds > MAX_ROUND_WALK_LIMIT) {
+    throw new ConfigError(`MAX_ROUND_WALK must be a whole number from 1 to ${MAX_ROUND_WALK_LIMIT}`);
+  }
+  return rounds;
 }
 
 function required(env: Env, name: string): string {
@@ -52,6 +67,7 @@ export function loadConfig(env: Env): Config {
     market: getAddress(market),
     account: toAccount(required(env, 'PRIVATE_KEY')),
     expectedChainId: toChainId(env['CHAIN_ID']),
+    maxRoundWalk: toRoundWalk(env['MAX_ROUND_WALK']),
   };
 }
 

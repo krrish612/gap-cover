@@ -75,6 +75,15 @@ describe('loadConfig', () => {
     },
   );
 
+  it('walks back 500 rounds unless MAX_ROUND_WALK says otherwise', () => {
+    expect(loadConfig(good).maxRoundWalk).toBe(500);
+    expect(loadConfig({ ...good, MAX_ROUND_WALK: '20' }).maxRoundWalk).toBe(20);
+  });
+
+  it.each(['0', '-1', '1.5', 'many', '100001'])('rejects MAX_ROUND_WALK=%s', (value) => {
+    expect(failure({ ...good, MAX_ROUND_WALK: value }).message).toContain('MAX_ROUND_WALK');
+  });
+
   it('rejects a non-HTTP RPC URL and an address with a bad checksum', () => {
     expect(failure({ ...good, RPC_URL: 'ftp://example.test' }).message).toContain('RPC_URL');
     const swapped = market.replace('E7734', 'e7734');
