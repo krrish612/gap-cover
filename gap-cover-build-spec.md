@@ -1,0 +1,350 @@
+# Gap Cover: build spec for Claude Code
+
+*1 December 2026. Companion to `gap-cover-product-pack.md`, which explains why. This file says exactly what to build, and ends with ready-to-paste prompts for each phase.*
+
+**Scope of this build (v0):** a working prototype on a **test network with play tokens only**. No real money until legal review (product pack, section 9).
+
+---
+
+## 1. What v0 must do
+
+1. The owner or the keeper opens a weekend for a stock token after Friday's close. The contract records Friday's price.
+2. For each token and weekend there are several markets, one per **strike**, such as "opens 5% or more lower".
+3. An underwriter deposits play USDG and receives one YES and one NO token for each unit.
+4. People trade YES and NO tokens through a simple on-chain order book. The last trade price is the market's odds.
+5. Trading stops before the price feed restarts.
+6. Anyone settles the weekend using **the first price-feed update after the pause**.
+7. Winning tokens pay 1 USDG each. Losing tokens pay nothing.
+8. If the feed has no update after the close within 7 days, the weekend can be voided and every token pays 0.5 USDG. Any weekend still unsettled after 14 days can be voided.
+9. A web page shows the markets, the odds, buy and sell, and redeeming.
+
+**Not in v0:** real money, mainnet, automatic market making, cross-chain, linking cover to Morpho loans beyond an event, and an API for the gap estimate (that's v1).
+
+---
+
+## 2. Stack
+
+| Part | Choice | Why |
+|---|---|---|
+| Contracts | Solidity 0.8.24, OpenZeppelin Contracts 5.1.0 | Standard, audited building blocks |
+| Framework | **Foundry** (preferred) or Hardhat 2.22 | Foundry tests are fast and support fuzzing. On Windows, Foundry needs Git Bash or WSL; Hardhat works anywhere with Node |
+| Frontend | Next.js 14 + wagmi 2 + viem 2 + RainbowKit 2 | Common, well-documented wallet stack |
+| Scripts | TypeScript with viem | Keeper and data scripts |
+| Networks | Robinhood Chain testnet (check chain ID and RPC in Robinhood's docs); **Arbitrum Sepolia** as a fallback | Both are Arbitrum chains |
+
+> **Note:** a half-finished `npm install` was left in `arbitrum-research/gap-cover/` (a `package.json` and partial `node_modules`). Delete that folder or let Claude Code replace it.
+
+---
+
+## 3. Repository layout
+
+```
+gap-cover/
+  contracts/
+    GapMarket.sol          main contract
+    interfaces/
+      AggregatorV3Interface.sol
+    mocks/
+      MockUSDG.sol         play stablecoin, 6 decimals, open mint
+      MockPriceFeed.sol    Chainlink-style feed with round history
+  test/                    unit, fuzz and scenario tests
+  script/                  deploy, open weekend, settle
+  keeper/                  TypeScript bot that opens and settles weekends
+  data/                    script that measures past weekend gaps
+  web/                     Next.js app
+  README.md
+```
+
+---
+
+## 4. Contracts in detail
+
+### 4.1 `MockUSDG`
+
+- ERC-20, name "Play USDG", symbol "pUSDG", **6 decimals**.
+- `faucet(uint256 amount)`: anyone mints up to 10,000 pUSDG per call to themselves.
+
+### 4.2 `MockPriceFeed`
+
+Mimics Chainlink's `AggregatorV3Interface` closely enough for testing.
+
+- Storage: rounds keyed by `uint80 roundId`, each with `answer` (int256, 8 decimals), `startedAt`, `updatedAt`.
+- `pushPrice(int256 answer, uint256 timestamp)`: owner only; creates round `latestRoundId + 1`.
+- `latestRoundData()` and `getRoundData(uint80)`: same return shape as Chainlink.
+- `decimals()` returns 8; `description()` returns e.g. "NVDA / USD".
+
+### 4.3 `GapMarket`
+
+**Inherits:** `ERC1155` (outcome tokens), `Ownable`, `ReentrancyGuard`. Uses `SafeERC20`.
+
+#### Constants and settings
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `collateral` | `IERC20` (immutable) | pUSDG | What contracts are paid in |
+| `UNIT` | uint256 | `1e6` | 1 token pays 1 USDG |
+| `feeBps` | uint16 | 100 (1%) | Fee on filled orders; owner can set, max 300 |
+| `treasury` | address | deployer | Receives fees |
+| `minPause` | uint32 | 40 hours | A settlement price must be at least this long after Friday's price |
+| `voidAfter` | uint32 | 7 days | This long after the close, anyone can void if the feed has no update since the close |
+| `forceVoidAfter` | uint32 | 14 days | This long after the close, anyone can void any unsettled weekend |
+| `keeper` | address | zero (none) | May open weekends; the owner sets and rotates it |
+
+#### Data
+
+```solidity
+struct Asset {
+    AggregatorV3Interface feed;
+    string symbol;          // "NVDA"
+    bool active;
+}
+
+struct Weekend {
+    uint256 assetId;
+    int256 refPrice;        // Friday's last price
+    uint80 refRoundId;
+    uint64 refUpdatedAt;
+    uint64 closeTime;       // refUpdatedAt + minPause; trading stops here
+    int256 settlePrice;
+    uint80 settleRoundId;
+    int32 gapBps;           // (settle - ref) * 10000 / ref
+    Status status;          // Open, Settled, Voided
+}
+
+struct Market {
+    uint256 weekendId;
+    int32 strikeBps;        // e.g. -500 means "opens 5% or more lower"; +500 means "5% or more higher"
+    bool yesWon;            // set at settlement
+}
+
+struct Offer {
+    address maker;
+    uint256 tokenId;        // YES or NO token of a market
+    uint256 amount;         // tokens left
+    uint256 price;          // pUSDG per token, 0 < price < UNIT
+    bool active;
+}
+```
+
+**Token IDs:** `yesId = marketId * 2`, `noId = marketId * 2 + 1`.
+
+**Strikes:** the owner sets a default list, for example `[-1000, -500, -200, +200, +500]`. Each new weekend creates one market per strike.
+
+#### Functions
+
+| Function | Who | Rules | Effect |
+|---|---|---|---|
+| `addAsset(feed, symbol)` | Owner | Feed's `decimals()` must be 8 | Adds a token |
+| `setStrikes(int32[])` | Owner | 1-8 strikes, none zero, unique | Used for new weekends |
+| `setFeeBps(uint16)` | Owner | At most 300 | Changes the fee |
+| `setKeeper(address)` | Owner | Zero address removes the keeper | Replaces the keeper |
+| `openWeekend(assetId)` | Owner or keeper | Asset active; no open weekend for it; strikes set; feed's latest `answer > 0` and `updatedAt > 0` | Records Friday's price and round; creates one market per strike; `closeTime = refUpdatedAt + minPause` |
+| `mintSet(marketId, amount)` | Anyone | Weekend open; `block.timestamp < closeTime` | Takes `amount × UNIT` pUSDG (`amount` counts whole tokens; each token is worth up to 1 pUSDG); mints `amount` YES and `amount` NO |
+| `burnSet(marketId, amount)` | Anyone | Weekend open | Burns `amount` YES and NO; returns pUSDG |
+| `postOffer(tokenId, amount, price)` | Holder | Before `closeTime`; `0 < price < UNIT` | Moves tokens into the contract; creates a sell offer |
+| `cancelOffer(offerId)` | Maker | Offer active | Returns the remaining tokens |
+| `fillOffer(offerId, amount)` | Anyone | Before `closeTime`; enough left | Buyer pays `amount * price`; fee to treasury; rest to maker; tokens to buyer; records `lastPrice[tokenId]` |
+| `linkCover(marketId, bytes32 loanRef)` | Anyone | — | Emits `CoverLinked(holder, marketId, loanRef)`; no other effect in v0 |
+| `settle(weekendId, uint80 roundId)` | Anyone | See settlement rule | Records price, gap and each market's winner |
+| `voidWeekend(weekendId)` | Anyone | Status Open, and either `block.timestamp > closeTime + forceVoidAfter`, or `block.timestamp > closeTime + voidAfter` with `latestRoundData().updatedAt < closeTime` | Status Voided |
+| `redeem(tokenId, amount)` | Holder | Weekend Settled or Voided | Burns tokens; pays `UNIT` per winning token, 0 per losing, `UNIT / 2` per token if voided |
+
+#### Settlement rule (the most important part)
+
+`settle(weekendId, roundId)` must prove that `roundId` is **the first feed update at or after `closeTime`**:
+
+1. `getRoundData(roundId).updatedAt >= closeTime`
+2. `getRoundData(roundId - 1).updatedAt < closeTime`
+3. `answer > 0`
+4. `roundId > refRoundId`
+
+Then:
+
+- `gapBps = (settlePrice - refPrice) * 10000 / refPrice`, rounded toward zero.
+- For each market: if `strikeBps < 0`, YES wins when `gapBps <= strikeBps`. If `strikeBps > 0`, YES wins when `gapBps >= strikeBps`.
+
+**Why this rule:** anyone can settle, but only with the one correct round, so nobody can choose a convenient later price.
+
+**Known limit:** real Chainlink round IDs jump when a feed changes phase. Note it in the README; for v0, if `roundId - 1` doesn't exist, the weekend can only be voided (after `forceVoidAfter` if the feed is still updating).
+
+**Voiding rule:** within the first 14 days, a weekend can be voided only if the feed has published nothing since the close, so a losing side cannot void a result that exists. The 14-day path does not read the feed, so a broken feed cannot lock funds.
+
+**Trust and timing limits:** the owner and keeper are trusted to open a weekend only after Friday's close. After 14 days both `settle` and `voidWeekend` are possible, so a valid result must be settled before then.
+
+#### Read functions (the tokenized parameter)
+
+| Function | Returns |
+|---|---|
+| `impliedOdds(marketId)` | `lastPrice[yesId]` scaled to basis points, e.g. 1200 = 12% |
+| `weekendSummary(weekendId)` | Asset, prices, close time, status, gap, and each market's strike and odds |
+| `openWeekendOf(assetId)` | The open weekend's ID, or 0 |
+| `getAsset`, `getWeekend`, `getMarket`, `getOffer` | The stored struct for an ID |
+| `assetCount`, `weekendCount`, `marketCount`, `offerCount` | Highest ID in use (IDs start at 1) |
+
+#### Events
+
+`AssetAdded`, `WeekendOpened(weekendId, assetId, refPrice, closeTime)`, `SetMinted`, `SetBurned`, `OfferPosted`, `OfferCancelled`, `OfferFilled(offerId, buyer, amount, price, fee)`, `CoverLinked`, `WeekendSettled(weekendId, settlePrice, gapBps)`, `WeekendVoided`, `Redeemed`, `KeeperSet(keeper)`.
+
+#### Custom errors
+
+`WeekendNotOpen`, `TradingClosed`, `AlreadyOpen`, `BadPrice`, `BadRound`, `NotFirstRoundAfterClose`, `TooEarlyToVoid`, `NotSettled`, `BadStrikes`, `NotMaker`, `InsufficientAmount`, `NotKeeper`, `BadAsset`, `BadFeed`, `BadFee`, `BadMarket`, `OfferNotActive`.
+
+#### Invariants (must always hold)
+
+1. pUSDG held by the contract equals exactly what it still owes (fees are paid out at once, so none are held):
+   `open YES supply × UNIT` + `settled, unredeemed winning supply × UNIT` + `voided, unredeemed (YES + NO) supply × UNIT / 2`.
+   This holds with `==` as long as nobody sends pUSDG straight to the contract. Such donations are the only case where held pUSDG may exceed it (`>=`).
+2. For every open market, YES supply equals NO supply, counting tokens held in offers.
+3. After settlement, total paid out never exceeds what was deposited.
+4. A weekend can't be settled twice or settled after being voided.
+
+---
+
+## 5. Off-chain parts
+
+### 5.1 Keeper (`keeper/`)
+
+A TypeScript script using viem, run on a schedule (cron or GitHub Actions):
+
+- Uses the owner account or the address set with `setKeeper`; only those two can open weekends.
+- **Friday, after 20:00 New York time:** call `openWeekend` for each active asset with no open weekend.
+- **Sunday, after the feed restarts:** for each open weekend past `closeTime`, find the first round at or after `closeTime` by walking back from the latest round, then call `settle`. This must happen within 14 days of the close, after which anyone can void.
+- **Any time:** void weekends that meet the voiding rule (section 4.3).
+- Reads the private key from an environment variable; never logs it.
+
+### 5.2 Gap measurement (`data/`)
+
+Product pack, section 10: measure past weekend gaps before relying on the idea.
+
+- Input: Chainlink feed addresses for NVDA, AAPL and SPY on Robinhood Chain (from Chainlink's docs) and an RPC URL.
+- Walk the feed's rounds backwards; find each weekend pause (a gap of over 40 hours between updates).
+- For each: Friday's price, the first price after, and the gap in percent.
+- Output a CSV and a summary: how many weekends, the median gap, and how often it exceeded 2%, 5% and 10%.
+
+### 5.3 Testnet price feeds
+
+On the test network, use `MockPriceFeed`. A `script/simulate-weekend` command pushes a Friday price, waits (or warps time in local tests), then pushes a Monday price, so the demo works end to end.
+
+---
+
+## 6. Web app (`web/`)
+
+| Page | Shows | Actions |
+|---|---|---|
+| **Home** | Each asset's open weekend: Friday price, time until trading closes, every strike with its odds | Connect wallet; get play pUSDG from the faucet |
+| **Market** | One strike: odds, order book, your YES and NO balances | Mint a set; sell (post an offer); buy (fill an offer); cancel your offers |
+| **Protect my loan** | A calculator: loan size, collateral, liquidation limit → the drop that liquidates you → the strike and number of contracts to buy | Buy the suggested contracts; link them to a loan reference |
+| **Settled** | Past weekends: gap, which markets paid out | Redeem winning tokens |
+
+Rules: show prices as percentages ("12% chance"); show the play-money warning on every page; nothing should mention real money.
+
+---
+
+## 7. Tests Claude Code must write
+
+**Unit**
+
+- Opening: only the owner or keeper; the owner can rotate the keeper; records the right price and round; can't open twice; rejects a zero or negative price.
+- Mint and burn: balances and pUSDG move correctly; blocked after `closeTime`.
+- Offers: post, partial fill, full fill, cancel; fee goes to treasury; only the maker can cancel; blocked after `closeTime`.
+- Settlement: accepts the first round after `closeTime`; rejects a later round, an earlier round, and a round before the weekend; computes `gapBps` correctly for up, down and zero moves; each strike's winner is right, including exactly on the strike.
+- Void: blocked before 7 days; at 7 days allowed only if the feed has no update since the close; allowed after 14 days regardless; payout is half per token.
+- Redeem: winners get `UNIT`, losers get 0; can't redeem before settlement.
+
+**Fuzz**
+
+- Random prices and strikes: the winner rule matches a reference calculation.
+- Random sequences of mint, burn, offer, fill (plus settle, void and redeem): invariants 1 and 2 hold, with exact equality for invariant 1. Test `>=` only in a separate case with direct pUSDG donations.
+
+**Scenario**
+
+- Full weekend: open → underwriter mints → borrower buys "Down 5%" → feed restarts 8% lower → settle → borrower redeems 1 pUSDG per token; the underwriter's NO tokens pay 0.
+
+**Target:** every function covered; all tests pass with `forge test` (or `npx hardhat test`).
+
+---
+
+## 8. Definition of done for v0
+
+- [ ] Contracts compile with no warnings; all tests pass.
+- [ ] Deployed to Robinhood Chain testnet (or Arbitrum Sepolia) with three mock assets.
+- [ ] One full weekend run end to end on the test network using the simulate script.
+- [ ] The web app can do every action in section 6 against the test deployment.
+- [ ] The gap measurement script has produced a CSV for NVDA, AAPL and SPY.
+- [ ] README explains setup, the settlement rule, its limits, and that this is play money only.
+- [ ] Nothing in the repository holds a private key.
+
+---
+
+## 9. Prompts for Claude Code
+
+Paste these one at a time, in order. Each ends with a check, so you know the phase is done before moving on.
+
+### Prompt 1: project setup
+
+```
+Set up a new Foundry project called gap-cover for a Solidity 0.8.24 prototype. Use OpenZeppelin Contracts 5.1.0. Create the folders contracts/, contracts/interfaces/, contracts/mocks/, test/, script/, keeper/, data/ and web/. Add a .gitignore that excludes .env, out/, cache/, node_modules/ and broadcast/. Add a README stub that says this is a test-network prototype using play money only. If Foundry isn't installed, tell me how to install it on Windows with Git Bash, then wait. Finish by running forge build and showing me the result.
+```
+
+### Prompt 2: mocks
+
+```
+Read gap-cover-build-spec.md, sections 4.1 and 4.2. Implement contracts/mocks/MockUSDG.sol and contracts/mocks/MockPriceFeed.sol exactly as specified, plus contracts/interfaces/AggregatorV3Interface.sol matching Chainlink's interface. Write tests for both in test/Mocks.t.sol: the faucet limit, decimals, pushing rounds, and reading past rounds with getRoundData. Run forge test and show me the results.
+```
+
+### Prompt 3: the market contract
+
+```
+Read gap-cover-build-spec.md, section 4.3, carefully, especially the settlement rule and the invariants. Implement contracts/GapMarket.sol exactly as specified: ERC1155 outcome tokens, the order book, settlement with the first-round-after-close proof, voiding and redemption. Use custom errors and emit every event listed. Use SafeERC20 and ReentrancyGuard. Don't add features that aren't in the spec. When done, run forge build with no warnings and list anything in the spec you think is ambiguous instead of guessing.
+```
+
+### Prompt 4: tests
+
+```
+Read gap-cover-build-spec.md, section 7. Write every unit, fuzz and scenario test listed, in test/GapMarket.t.sol and test/GapMarket.invariant.t.sol. Include invariant tests for invariants 1 and 2 from section 4.3. Run forge test and forge coverage. Show me the results and fix any contract bugs the tests reveal, explaining each fix.
+```
+
+### Prompt 5: review
+
+```
+Review contracts/GapMarket.sol as a security auditor. Look for: reentrancy, rounding errors in fees and gapBps, ways to settle with the wrong round, ways to drain collateral, order-book griefing, and anything that breaks the invariants in gap-cover-build-spec.md section 4.3. List each finding with severity and a failing test that proves it, then fix the real ones.
+```
+
+### Prompt 6: deploy and simulate
+
+```
+Write Foundry scripts in script/: Deploy.s.sol (deploys MockUSDG, three MockPriceFeeds for NVDA, AAPL and SPY, and GapMarket with strikes -1000, -500, -200, 200, 500, then adds the three assets) and SimulateWeekend.s.sol (pushes a Friday price, opens weekends, mints sets and posts offers from a second account, then pushes a Monday price at least 40 hours later). Read RPC URL and private key only from environment variables, and add a .env.example with placeholders. Look up the chain ID and RPC URL for Robinhood Chain testnet in Robinhood's documentation; if you can't confirm them, use Arbitrum Sepolia and tell me. Then show me the exact commands to deploy.
+```
+
+### Prompt 7: keeper
+
+```
+Read gap-cover-build-spec.md, section 5.1. Write a TypeScript keeper in keeper/ using viem 2: open weekends after Friday's close, find the first round at or after closeTime and settle, and void expired weekends. Read the contract address, RPC URL and private key from environment variables and never print the key. Add a --dry-run flag that prints what it would do without sending transactions. Write tests for the round-finding logic.
+```
+
+### Prompt 8: gap measurement
+
+```
+Read gap-cover-build-spec.md, section 5.2. Write a TypeScript script in data/ that walks back through a Chainlink feed's rounds, finds every weekend pause (over 40 hours between updates), and records Friday's price, the first price after, and the gap in percent. Output data/gaps-<SYMBOL>.csv and print a summary: number of weekends, median gap, and how often the gap exceeded 2%, 5% and 10%. Take the feed address and RPC URL as arguments. Look up the real feed addresses for NVDA, AAPL and SPY on Robinhood Chain in Chainlink's documentation and run it if you can; otherwise tell me what you need.
+```
+
+### Prompt 9: web app
+
+```
+Read gap-cover-build-spec.md, section 6. Build the web app in web/ with Next.js 14, wagmi 2, viem 2 and RainbowKit 2. Pages: Home, Market, Protect my loan, Settled, exactly as described. Show odds as percentages and a play-money warning on every page. Read contract addresses from a config file generated by the deploy script. Keep the design clean and simple, and make it work on a phone. Run it locally and walk me through each page.
+```
+
+### Prompt 10: finish
+
+```
+Check the project against gap-cover-build-spec.md, section 8, the definition of done. For each item say done, not done, or blocked, with evidence. Finish the README: setup, running tests, deploying, running the keeper and the gap script, how settlement works and its limits, and a clear statement that this is a test-network prototype with play money only.
+```
+
+---
+
+## 10. Tips for working with Claude Code on this
+
+- **One prompt per phase.** Check the result before moving on.
+- **Keep this spec in the project folder** so every prompt can say "read gap-cover-build-spec.md".
+- **Ask for tests before trusting a change**, especially anything touching settlement or payouts.
+- **Never paste a private key into a prompt.** Use a fresh test wallet, put its key in `.env`, and fund it only from a faucet.

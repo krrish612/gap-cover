@@ -1,0 +1,14 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Build output
+out/
+cache/
+broadcast/
+
+# Dependencies
+node_modules/
+# Vendored libraries: restore with the `forge install` command in README.md
+lib/
