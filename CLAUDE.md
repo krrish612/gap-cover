@@ -32,3 +32,15 @@ forge coverage
 - Write a failing test before changing contract behaviour.
 - Change the spec in the same change as the behaviour it describes.
 - Suppress a lint warning only with the reason written beside it.
+
+## Git Commit & Push Cadence
+
+These rules apply to all remaining prompts (Prompts 5–10). The remote is `origin`, a private
+GitHub repository.
+
+- Track uncommitted added/modified lines across source, test, script, and web files using
+  `git diff --numstat` (plus untracked code files).
+- Whenever uncommitted changes reach or exceed **50 lines of code**, pause at the nearest
+  valid file boundary (never mid-syntax error), verify no `.env` or secrets are staged,
+  commit with a short descriptive message, and run `git push origin main`.
+- Also commit and push any remaining changes at the end of each prompt phase.
