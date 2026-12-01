@@ -12,6 +12,12 @@ forge test -vv
 forge coverage
 ```
 
+gstack's check runner (`/build-check`, called `/verify` before gstack 1.105) reads this line:
+
+gstack:verify: forge build && forge lint && forge test
+
+`forge build` and `forge lint` exit 0 when they only warn, so also read the output.
+
 ## Rules that must not regress
 
 - Only the owner or `keeper` can call `openWeekend`. The owner rotates it with `setKeeper`.
@@ -37,6 +43,35 @@ forge coverage
 - Write a failing test before changing contract behaviour.
 - Change the spec in the same change as the behaviour it describes.
 - Suppress a lint warning only with the reason written beside it.
+
+## Best-Practice Skill Routing
+
+Applies to Prompts 6–10. Run one prompt at a time and stop at the end of each.
+
+### Every phase
+
+| When | Use |
+|---|---|
+| Before writing any code | `superpowers:writing-plans`; `/plan-eng-review` for a second look at a large plan |
+| While implementing | `superpowers:test-driven-development` (strict: watch each test fail first). Zero compiler and linter warnings. `gap-cover-build-spec.md` is binding |
+| On any failure | `superpowers:systematic-debugging`: find the root cause, no workarounds |
+| Before finishing | `superpowers:verification-before-completion`, then `/build-check` (`/verify`), a secret scan (never stage `.env` or keys), and push to the private `origin/main` under the cadence rule below |
+
+### By phase
+
+| Prompt | Add |
+|---|---|
+| 6, deploy and simulate | `ecc:defi-amm-security` for anything that moves funds or sets roles. The deploy script calls `setKeeper`; the simulation opens a weekend with a price younger than `minPause` |
+| 7, keeper | `typescript-pro`, `javascript-typescript:javascript-testing-patterns`. Never print the private key |
+| 8, gap data | `typescript-pro`. Report weekend feed updates, which decides audit finding O-01 |
+| 9, web (`web/`) | Design: `frontend-design` or `impeccable`, with `vercel-react-best-practices` and `nextjs-developer` (stay on Next.js 14). Then real-browser QA with `/qa-only` (reports) or `/qa` (fixes), `/browse` or `playwright-cli`, at desktop 1280x800 and mobile 390x844, checking every action in spec section 6 and the console |
+| 10, finish | `/code-review` and `security-review` over the whole project, then check spec section 8 item by item with evidence |
+
+### Limits
+
+- Do not upgrade Solidity 0.8.24 or OpenZeppelin 5.1.0.
+- Do not use `/gstack-ship` here: it opens pull requests, and this project pushes to `main`.
+- When `keeper/` or `web/` gain tests, add them to the `gstack:verify:` line.
 
 ## Git Commit & Push Cadence
 
