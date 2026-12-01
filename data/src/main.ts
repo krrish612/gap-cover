@@ -55,7 +55,7 @@ async function main(argv: readonly string[]): Promise<void> {
   await mkdir(folder, { recursive: true });
   await writeFile(path, toCsv(analysis.rows, feed.decimals), 'utf8');
 
-  console.log(redact(renderSummary(symbol, analysis, history)));
+  console.log(redact(renderSummary(symbol, analysis, history, feed.decimals)));
   log(`wrote ${path}`);
 }
 

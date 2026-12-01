@@ -153,6 +153,17 @@ describe('analyseWeekends: bad data', () => {
     expect(only([friday, price('2026-12-07T01:00:12Z', 90)]).excluded).toBeNull();
   });
 
+  it('lists every change of price scale between rounds, weekend or not', () => {
+    const odd = price('2026-12-08T12:00:00Z', 1_700_000);
+    const back = price('2026-12-08T13:00:00Z', 168);
+    const result = analyseWeekends([...quiet, odd, back]);
+    expect(result.scaleJumps).toEqual([
+      { from: monday, to: odd },
+      { from: odd, to: back },
+    ]);
+    expect(analyseWeekends(quiet).scaleJumps).toEqual([]);
+  });
+
   it('lists pauses over 40 hours that are not weekends', () => {
     const tuesday = price('2026-12-08T12:00:00Z', 168);
     const thursdayLate = price('2026-12-10T12:00:00Z', 169);

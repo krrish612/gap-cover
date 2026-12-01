@@ -33,6 +33,8 @@ export interface Analysis {
   unmeasured: { lastDay: string; reason: string }[];
   /** Pauses over 40 hours that overlap no calendar weekend. */
   otherPauses: { from: Round; to: Round }[];
+  /** Neighbouring rounds whose prices are on different scales: bad data in the feed. */
+  scaleJumps: { from: Round; to: Round }[];
 }
 
 const percentChange = (from: bigint, to: bigint): number =>
@@ -42,6 +44,13 @@ function exclusion(from: bigint, to: bigint): string | null {
   if (from <= 0n || to <= 0n) return 'a price is not positive';
   const jumped = to > from * MAX_PRICE_RATIO || from > to * MAX_PRICE_RATIO;
   return jumped ? 'price scale changed' : null;
+}
+
+function jumpsOfScale(rounds: readonly Round[]): Analysis['scaleJumps'] {
+  return rounds.slice(1).flatMap((to, index) => {
+    const from = rounds[index];
+    return from && exclusion(from.answer, to.answer) ? [{ from, to }] : [];
+  });
 }
 
 function longestStep(rounds: readonly Round[]): bigint {
@@ -92,12 +101,13 @@ function pausesOutside(rounds: readonly Round[], weekends: readonly Weekend[]): 
 
 /** Measures every calendar weekend covered by `rounds`, which must be oldest first. */
 export function analyseWeekends(rounds: readonly Round[]): Analysis {
-  const analysis: Analysis = { rows: [], unmeasured: [], otherPauses: [] };
+  const analysis: Analysis = { rows: [], unmeasured: [], otherPauses: [], scaleJumps: [] };
   const first = rounds[0];
   const last = rounds.at(-1);
   if (!first || !last) return analysis;
   const weekends = weekendsBetween(first.updatedAt, last.updatedAt);
   analysis.otherPauses = pausesOutside(rounds, weekends);
+  analysis.scaleJumps = jumpsOfScale(rounds);
   for (const weekend of weekends) {
     const result = measure(weekend, rounds);
     if (typeof result === 'string') {

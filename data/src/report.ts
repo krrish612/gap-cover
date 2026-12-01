@@ -100,6 +100,7 @@ export function renderSummary(
   symbol: string,
   analysis: Analysis,
   history: { truncated: boolean; missing: number },
+  decimals = 8,
 ): string {
   const summary = summarise(analysis);
   const { measured, excluded, medianAbsGapPercent: middle } = summary;
@@ -125,6 +126,10 @@ export function renderSummary(
     ...analysis.otherPauses.map(
       ({ from, to }) =>
         `Other pause over 40 h: ${formatNewYork(from.updatedAt)} to ${formatNewYork(to.updatedAt)}`,
+    ),
+    ...analysis.scaleJumps.map(
+      ({ from, to }) =>
+        `WARNING price scale changed at ${formatNewYork(to.updatedAt)}: ${formatUnits(from.answer, decimals)} -> ${formatUnits(to.answer, decimals)}`,
     ),
     ...(history.missing > 0 ? [`History: ${history.missing} missing round(s) skipped`] : []),
     ...(history.truncated ? ['History: cut short by --max-rounds; older weekends not read'] : []),

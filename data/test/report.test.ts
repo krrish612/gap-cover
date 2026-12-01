@@ -129,6 +129,16 @@ describe('renderSummary', () => {
     expect(text).toContain('not a guarantee');
   });
 
+  it('warns about a change of price scale', () => {
+    const analysis = weekends([101]);
+    analysis.scaleJumps.push({
+      from: round(at('2026-06-23T13:00:00Z'), 2_000_000),
+      to: round(at('2026-06-23T13:52:00Z'), 200),
+    });
+    const text = renderSummary('TEST', analysis, { truncated: false, missing: 0 });
+    expect(text).toContain('WARNING price scale changed at Tue 2026-06-23 09:52:00 EDT: 2000000 -> 200');
+  });
+
   it('says when the history was cut short or had holes', () => {
     const text = renderSummary('TEST', weekends([101]), { truncated: true, missing: 3 });
     expect(text).toContain('--max-rounds');
