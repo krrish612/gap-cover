@@ -123,6 +123,8 @@ contract GapMarket is ERC1155, Ownable, ReentrancyGuard {
     uint16 private constant MAX_FEE_BPS = 300;
     uint256 private constant MAX_STRIKES = 8;
     uint8 private constant FEED_DECIMALS = 8;
+    /// @dev Chainlink proxy round IDs are `(phaseId << 64) | aggregatorRoundId`.
+    uint256 private constant PHASE_OFFSET = 64;
 
     /// @notice What contracts are paid in.
     IERC20 public immutable collateral;
@@ -245,7 +247,10 @@ contract GapMarket is ERC1155, Ownable, ReentrancyGuard {
     ///         Anyone can call it.
     function settle(uint256 weekendId, uint80 roundId) external nonReentrant {
         Weekend storage weekend = _requireOpen(weekendId);
-        if (roundId <= weekend.refRoundId) revert BadRound();
+        uint80 refRoundId = weekend.refRoundId;
+        // A new phase's aggregator can hold rounds from before it was switched in, so it has
+        // its own "first round after close". Only the reference round's phase counts.
+        if (roundId <= refRoundId || !_samePhase(roundId, refRoundId)) revert BadRound();
         AggregatorV3Interface feed = _assets[weekend.assetId].feed;
         uint256 closeTime = weekend.closeTime;
 
@@ -253,6 +258,8 @@ contract GapMarket is ERC1155, Ownable, ReentrancyGuard {
         if (updatedAt < closeTime) revert NotFirstRoundAfterClose();
         (, uint256 previousUpdatedAt) = _readRound(feed, roundId - 1);
         if (previousUpdatedAt >= closeTime) revert NotFirstRoundAfterClose();
+        // No round after the reference can be older than it; such data proves nothing.
+        if (previousUpdatedAt < weekend.refUpdatedAt) revert BadRound();
         if (answer <= 0) revert BadPrice();
 
         // Signed division rounds toward zero.
@@ -288,10 +295,14 @@ contract GapMarket is ERC1155, Ownable, ReentrancyGuard {
         // The forced path must not read the feed, so a broken feed cannot lock funds.
         // forge-lint: disable-next-line(block-timestamp)
         if (block.timestamp <= closeTime + forceVoidAfter) {
-            // Only the latest update time is needed.
+            // Only the latest round ID and update time are needed.
             // forge-lint: disable-next-line(unused-return)
-            (,,, uint256 latestUpdatedAt,) = _assets[weekend.assetId].feed.latestRoundData();
-            if (latestUpdatedAt >= closeTime) revert TooEarlyToVoid();
+            (uint80 latestId,,, uint256 latestUpdatedAt,) = _assets[weekend.assetId].feed.latestRoundData();
+            // "Quiet" must be shown by the feed phase that can settle this weekend. A zero or
+            // older timestamp, or another phase, says nothing about it.
+            bool quiet = _samePhase(latestId, weekend.refRoundId) && latestUpdatedAt >= weekend.refUpdatedAt
+                && latestUpdatedAt < closeTime;
+            if (!quiet) revert TooEarlyToVoid();
         }
 
         weekend.status = Status.Voided;
@@ -512,6 +523,10 @@ contract GapMarket is ERC1155, Ownable, ReentrancyGuard {
         } catch {
             revert BadRound();
         }
+    }
+
+    function _samePhase(uint80 a, uint80 b) private pure returns (bool) {
+        return uint256(a) >> PHASE_OFFSET == uint256(b) >> PHASE_OFFSET;
     }
 
     /// @dev The YES and NO token IDs of a market, each with `amount`.

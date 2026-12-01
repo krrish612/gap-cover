@@ -15,10 +15,14 @@ forge coverage
 ## Rules that must not regress
 
 - Only the owner or `keeper` can call `openWeekend`. The owner rotates it with `setKeeper`.
-- `voidWeekend`: after `voidAfter` (7 days) only if `latestRoundData().updatedAt < closeTime`;
-  after `forceVoidAfter` (14 days) regardless, without reading the feed.
-- `settle` accepts only the first round at or after `closeTime`. A previous round that is
-  missing (revert or zero timestamp) must never count as "before close".
+- `voidWeekend`: after `voidAfter` (7 days) only if the latest round is in the reference
+  round's phase and `refUpdatedAt <= updatedAt < closeTime`; after `forceVoidAfter`
+  (14 days) regardless, without reading the feed.
+- `settle` accepts only the first round at or after `closeTime`, in the reference round's
+  phase (`roundId >> 64`). The previous round must not be older than the reference. A
+  missing round (revert or zero timestamp) never counts as "before close" or "quiet".
+- Open audit findings live in `test/GapMarket.audit.t.sol` (`GapMarketOpenFindings`).
+  Run them with `SHOW_OPEN_FINDINGS=true`.
 - Collateral invariant, exact equality unless pUSDG is sent straight to the contract:
   `balance == open YES * UNIT + settled unredeemed winners * UNIT + voided unredeemed (YES + NO) * UNIT / 2`
 - Never commit a private key. Keys come from environment variables and are never printed.

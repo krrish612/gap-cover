@@ -146,7 +146,7 @@ struct Offer {
 | `fillOffer(offerId, amount)` | Anyone | Before `closeTime`; enough left | Buyer pays `amount * price`; fee to treasury; rest to maker; tokens to buyer; records `lastPrice[tokenId]` |
 | `linkCover(marketId, bytes32 loanRef)` | Anyone | — | Emits `CoverLinked(holder, marketId, loanRef)`; no other effect in v0 |
 | `settle(weekendId, uint80 roundId)` | Anyone | See settlement rule | Records price, gap and each market's winner |
-| `voidWeekend(weekendId)` | Anyone | Status Open, and either `block.timestamp > closeTime + forceVoidAfter`, or `block.timestamp > closeTime + voidAfter` with `latestRoundData().updatedAt < closeTime` | Status Voided |
+| `voidWeekend(weekendId)` | Anyone | Status Open, and either `block.timestamp > closeTime + forceVoidAfter`, or `block.timestamp > closeTime + voidAfter` with a quiet feed (see the voiding rule) | Status Voided |
 | `redeem(tokenId, amount)` | Holder | Weekend Settled or Voided | Burns tokens; pays `UNIT` per winning token, 0 per losing, `UNIT / 2` per token if voided |
 
 #### Settlement rule (the most important part)
@@ -157,6 +157,8 @@ struct Offer {
 2. `getRoundData(roundId - 1).updatedAt < closeTime`
 3. `answer > 0`
 4. `roundId > refRoundId`
+5. `roundId` is in the same feed phase as `refRoundId` (`roundId >> 64 == refRoundId >> 64`)
+6. `getRoundData(roundId - 1).updatedAt >= refUpdatedAt`. A missing round (a revert, or `updatedAt == 0`) is rejected.
 
 Then:
 
@@ -165,9 +167,9 @@ Then:
 
 **Why this rule:** anyone can settle, but only with the one correct round, so nobody can choose a convenient later price.
 
-**Known limit:** real Chainlink round IDs jump when a feed changes phase. Note it in the README; for v0, if `roundId - 1` doesn't exist, the weekend can only be voided (after `forceVoidAfter` if the feed is still updating).
+**Known limit:** real Chainlink round IDs jump when a feed changes phase (`roundId = (phaseId << 64) | aggregatorRoundId`). A new phase's aggregator can hold rounds from before the switch, so only the reference round's phase may settle. If the old aggregator publishes nothing after the close, the weekend can only be voided, after `forceVoidAfter`. Note it in the README.
 
-**Voiding rule:** within the first 14 days, a weekend can be voided only if the feed has published nothing since the close, so a losing side cannot void a result that exists. The 14-day path does not read the feed, so a broken feed cannot lock funds.
+**Voiding rule:** between 7 and 14 days, a weekend can be voided only if the feed is provably quiet: the latest round is in the reference round's phase and `refUpdatedAt <= latestRoundData().updatedAt < closeTime`. So a losing side cannot void a result that exists, and a zero timestamp, older data or a new phase does not count as quiet. The 14-day path does not read the feed, so a broken feed cannot lock funds.
 
 **Trust and timing limits:** the owner and keeper are trusted to open a weekend only after Friday's close. After 14 days both `settle` and `voidWeekend` are possible, so a valid result must be settled before then.
 
