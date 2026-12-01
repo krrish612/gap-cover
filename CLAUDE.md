@@ -11,14 +11,15 @@ forge lint
 forge test -vv
 forge coverage
 npm --prefix keeper run check   # tsc, eslint (no warnings), vitest; needs forge build first
+npm --prefix data run check     # the same for the gap script
 ```
 
 gstack's check runner (`/build-check`, called `/verify` before gstack 1.105) reads this line:
 
-gstack:verify: forge build && forge lint && forge test && npm --prefix keeper run check
+gstack:verify: forge build && forge lint && forge test && npm --prefix keeper run check && npm --prefix data run check
 
 `forge build` and `forge lint` exit 0 when they only warn, so also read the output.
-On a fresh clone run `npm ci --prefix keeper` first.
+On a fresh clone run `npm ci --prefix keeper` and `npm ci --prefix data` first.
 
 ## Rules that must not regress
 
@@ -35,7 +36,8 @@ On a fresh clone run `npm ci --prefix keeper` first.
   market and a YES balance.
 - Accepted and pending audit findings live in `test/GapMarket.audit.t.sol`
   (`GapMarketOpenFindings`); run them with `SHOW_OPEN_FINDINGS=true`. O-01 (weekend feed
-  updates) is pending the Prompt 8 data.
+  updates) is measured (spec 4.3: none on the 24/5 feeds in 23 weekends) and still pending
+  the owner's decision.
 - Collateral invariant, exact equality unless pUSDG is sent straight to the contract:
   `balance == open YES * UNIT + settled unredeemed winners * UNIT + voided unredeemed (YES + NO) * UNIT / 2`
 - Never commit a private key. Keys come from environment variables and are never printed.
@@ -57,6 +59,13 @@ On a fresh clone run `npm ci --prefix keeper` first.
 - A new contract function or error used by the keeper goes in `keeper/src/abi.ts`;
   `abi.test.ts` compares it with `out/`.
 - No literal private key in tests: generate one per run.
+
+## Data script
+
+- Read-only. It takes no private key, and prints the RPC URL only as its origin.
+- Never infer a weekend from a long gap alone: use the calendar and the raw gaps together.
+- Extend the holiday list in `data/src/calendar.ts` before 2028.
+- `data/gaps-*.csv` are committed results; regenerate them, do not edit them.
 
 ## Working conventions
 
@@ -91,7 +100,7 @@ Applies to Prompts 6–10. Run one prompt at a time and stop at the end of each.
 
 - Do not upgrade Solidity 0.8.24 or OpenZeppelin 5.1.0.
 - Do not use `/gstack-ship` here: it opens pull requests, and this project pushes to `main`.
-- When `web/` gains tests, add them to the `gstack:verify:` line (the keeper's are in it).
+- When `web/` gains tests, add them to the `gstack:verify:` line (keeper and data are in it).
 
 ## Git Commit & Push Cadence
 

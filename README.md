@@ -12,9 +12,10 @@ Weekend gap cover markets for tokenized stocks. The full specification is in
 Mock contracts and `GapMarket` are written, with unit, fuzz, invariant and scenario
 tests (`forge test -vv`, `forge coverage`). An internal security review is in
 `test/GapMarket.audit.t.sol`; it is not an independent audit. Some limits are accepted
-and one question about weekend feed updates is still open (spec section 4.3). Deploy and
-simulation scripts and the keeper are written and tested locally; nothing has been deployed
-to a live network. The data script and web app are not done yet.
+and the finding about weekend feed updates (O-01) has been measured and awaits a decision
+(spec section 4.3). Deploy and simulation scripts and the keeper are written and tested
+locally; nothing has been deployed to a live network. The gap measurement script has been
+run on real mainnet feeds, read-only. The web app is not done yet.
 
 ## Layout
 
@@ -32,7 +33,7 @@ to a live network. The data script and web app are not done yet.
 
 - [Foundry](https://getfoundry.sh/) (set up with v1.10.1). On Windows, use Git Bash.
 - Solidity 0.8.24 (Foundry downloads it automatically)
-- Node.js 24 or newer, for the keeper
+- Node.js 24 or newer, for the keeper and the data script
 - OpenZeppelin Contracts v5.1.0 and forge-std v1.17.0
 
 If `lib/` is missing, restore it:
@@ -48,6 +49,8 @@ forge build
 forge test
 npm ci --prefix keeper          # once
 npm --prefix keeper run check   # types, lint, tests; run `forge build` first
+npm ci --prefix data            # once
+npm --prefix data run check
 ```
 
 ## Deploy to a test network
@@ -116,3 +119,36 @@ How it behaves:
   `--mode=void` voids without looking for a result.
 - After a feed phase change, only the reference round's phase can settle. If that phase
   published nothing after the close, the weekend can only be voided, after 14 days.
+
+## Measure weekend gaps
+
+Reads a Chainlink feed's whole history, writes `data/gaps-<SYMBOL>.csv` and prints the gap
+figures and the O-01 verdict. It only reads: no wallet is needed.
+
+```bash
+cd data
+npm ci
+RPC=https://rpc.mainnet.chain.robinhood.com
+npm run gaps -- --symbol NVDA --rpc $RPC --feed 0x379EC4f7C378F34a1B47E4F3cbeBCbAC3E8E9F15
+npm run gaps -- --symbol AAPL --rpc $RPC --feed 0x6B22A786bAa607d76728168703a39Ea9C99f2cD0
+npm run gaps -- --symbol SPY  --rpc $RPC --feed 0x319724394D3A0e3669269846abE664Cd621f9f6A
+```
+
+Results of 2026-12-01, 23 weekends from 26 June 2026:
+
+| Stock | Median gap | Over 2% | Over 5% | Over 10% | Updates while closed |
+|---|---|---|---|---|---|
+| NVDA | 0.52% | 3 | 0 | 0 | none |
+| AAPL | 0.23% | 0 | 0 | 0 | none |
+| SPY | 0.26% | 0 | 0 | 0 | none |
+
+Read these with care:
+
+- 23 weekends say little about rare large gaps. They are not odds for the future.
+- Addresses come from Chainlink's
+  [feed registry](https://reference-data-directory.vercel.app/feeds-robinhood-mainnet.json).
+  No testnet registry file was found. Check addresses again before relying on them.
+- The feeds publish on a 0.5% move or every 24 hours, so "Friday's price" can be hours old
+  (the oldest was Friday 07:25 New York time) and trading then closes that much earlier.
+- Use the 24/5 feeds, never the "(24/7)" ones.
+- The public RPC is rate-limited; raise `--delay-ms` or lower `--batch` if requests fail.

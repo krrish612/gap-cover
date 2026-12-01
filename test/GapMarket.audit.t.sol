@@ -18,7 +18,7 @@ import {PhasedFeed} from "./utils/PhasedFeed.sol";
 // O-* findings were product decisions:
 //     fixed:    O-03 (mitigated), O-05, O-06, O-07
 //     accepted: O-02, O-04
-//     pending:  O-01, until the real feed's weekend behaviour is measured
+//     pending:  O-01, measured (spec section 4.3), awaiting the owner's decision
 // Accepted and pending tests assert the stricter behaviour, so they FAIL today. They are
 // skipped by default; to watch them fail:
 //     SHOW_OPEN_FINDINGS=true forge test --match-contract GapMarketOpenFindings

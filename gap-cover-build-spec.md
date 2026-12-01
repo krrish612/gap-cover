@@ -179,7 +179,12 @@ Then:
 - A fill costing less than `10000 / feeBps` units (under 0.0001 pUSDG at 1%) pays no fee.
 - The odds minimum raises the cost of moving the odds but does not stop self-trading: 10 pUSDG of capital and the fee (0.1 pUSDG at 1%) are enough.
 
-**Open question:** the settlement rule assumes the feed publishes nothing between `closeTime` and the market reopening. If the real feed publishes during the weekend, that update settles the market at a stale price. Check this with the data script (section 5.2) before any further use.
+**Feed assumption (audit finding O-01):** the settlement rule assumes the feed publishes nothing between `closeTime` and the market reopening; such an update would settle the market at a stale price.
+
+Measured on 2026-12-01 with the data script (section 5.2) on the 24/5 Chainlink feeds for NVDA, AAPL and SPY on Robinhood Chain mainnet: no update while the market was closed in 23 weekends (26 June to 29 November 2026); the shortest pause was 48.4 hours. This is a short history, not a guarantee, and the contract does not enforce it.
+
+- Use only the 24/5 feeds. Chainlink's 24/7 NVDA feed on the same chain published during all 4 weekends measured.
+- All three feeds changed price scale once, on 23 June 2026. The contract trusts whatever scale a round has.
 
 #### Read functions (the tokenized parameter)
 
@@ -230,11 +235,13 @@ A TypeScript script using viem, run on a schedule (cron or GitHub Actions). Each
 
 Product pack, section 10: measure past weekend gaps before relying on the idea.
 
-- Input: Chainlink feed addresses for NVDA, AAPL and SPY on Robinhood Chain (from Chainlink's docs) and an RPC URL.
-- Walk the feed's rounds backwards; find each weekend pause (a gap of over 40 hours between updates).
-- For each: Friday's price, the first price after, and the gap in percent.
-- Also report every feed update between Friday's last price + 40 hours and the market reopening, and any pause that a mid-weekend update splits. This decides the open question in section 4.3, and the script must not assume that pauses exceed 40 hours.
-- Output a CSV and a summary: how many weekends, the median gap, and how often it exceeded 2%, 5% and 10%.
+- Input: `--feed`, `--rpc` and `--symbol`; optionally `--max-rounds`, `--out`, `--delay-ms` and `--batch`. The RPC URL is printed only as its origin. Read-only.
+- Walk the feed's rounds backwards through every phase, in paced batches with exponential backoff. Absent rounds are counted and skipped; where phases overlap, the newer one is used.
+- Take each weekend from the New York calendar: close at 20:00 on the last trading day, reopen Sunday at 20:00, or Monday after a Monday holiday, with 5 minutes' grace. The script must not assume that pauses exceed 40 hours.
+- For each: Friday's last price, the first price at reopening, the pause, the longest quiet stretch in it, and the gap in percent.
+- Report every update while closed, and separately those at or after Friday + 40 hours, which decide O-01 (section 4.3).
+- Report pauses over 40 hours outside weekends, and price scale changes; a weekend whose two prices differ over 5 times is left out of the gap figures.
+- Output `data/gaps-<SYMBOL>.csv` and a summary: weekends measured, median absolute gap, how often it was over 2%, 5% and 10%, and the O-01 verdict.
 
 ### 5.3 Testnet price feeds
 
