@@ -55,6 +55,7 @@ contract GapMarket is ERC1155, Ownable, ReentrancyGuard {
         uint256 amount; // tokens left
         uint256 price; // collateral per token, 0 < price < UNIT
         bool active;
+        uint16 feeBps; // fee that applies to this offer, fixed when it was posted
     }
 
     struct MarketSummary {
@@ -111,6 +112,8 @@ contract GapMarket is ERC1155, Ownable, ReentrancyGuard {
 
     /// @notice Collateral paid by one winning token.
     uint256 public constant UNIT = 1e6;
+    /// @notice A fill must pay at least this much to move the odds: 10 pUSDG.
+    uint256 public constant minOddsValue = 10e6;
     /// @notice A settlement price must be at least this long after Friday's price.
     uint32 public constant minPause = 40 hours;
     /// @notice After the close, an unsettled weekend can be voided once this has passed.
@@ -142,7 +145,7 @@ contract GapMarket is ERC1155, Ownable, ReentrancyGuard {
 
     /// @notice The asset's open weekend, or 0.
     mapping(uint256 assetId => uint256 weekendId) public openWeekendOf;
-    /// @notice Price of the token's most recent filled offer, or 0 if it never traded.
+    /// @notice Price of the token's most recent fill worth at least `minOddsValue`, or 0.
     mapping(uint256 tokenId => uint256 price) public lastPrice;
 
     mapping(uint256 assetId => Asset) private _assets;
@@ -218,6 +221,9 @@ contract GapMarket is ERC1155, Ownable, ReentrancyGuard {
         (uint80 roundId, int256 answer,, uint256 updatedAt,) = asset.feed.latestRoundData();
         if (answer <= 0) revert BadPrice();
         if (updatedAt == 0) revert BadRound();
+        // A price this old would open a weekend nobody can trade.
+        // forge-lint: disable-next-line(block-timestamp)
+        if (block.timestamp >= updatedAt + minPause) revert TradingClosed();
 
         weekendId = ++weekendCount;
         uint64 closeTime = (updatedAt + minPause).toUint64();
@@ -346,7 +352,8 @@ contract GapMarket is ERC1155, Ownable, ReentrancyGuard {
         if (amount == 0) revert InsufficientAmount();
 
         offerId = ++offerCount;
-        _offers[offerId] = Offer({maker: msg.sender, tokenId: tokenId, amount: amount, price: price, active: true});
+        _offers[offerId] =
+            Offer({maker: msg.sender, tokenId: tokenId, amount: amount, price: price, active: true, feeBps: feeBps});
         emit OfferPosted(offerId, msg.sender, tokenId, amount, price);
 
         // `_update` skips the receiver check, so this contract needs no receive hook and
@@ -383,11 +390,12 @@ contract GapMarket is ERC1155, Ownable, ReentrancyGuard {
         address maker = offer.maker;
         uint256 price = offer.price;
         uint256 cost = amount * price;
-        uint256 fee = cost * feeBps / BPS;
+        uint256 fee = cost * offer.feeBps / BPS;
 
         offer.amount -= amount;
         if (offer.amount == 0) offer.active = false;
-        lastPrice[tokenId] = price;
+        // Small fills trade as normal but do not set the odds.
+        if (cost >= minOddsValue) lastPrice[tokenId] = price;
         emit OfferFilled(offerId, msg.sender, amount, price, fee);
 
         if (fee != 0) collateral.safeTransferFrom(msg.sender, treasury, fee);
@@ -398,7 +406,10 @@ contract GapMarket is ERC1155, Ownable, ReentrancyGuard {
     // ---------------------------------------------------------------- cover and redemption
 
     /// @notice Records that the caller's cover relates to a loan. It only emits an event.
+    ///         The caller must hold the market's YES token at the time of the call.
     function linkCover(uint256 marketId, bytes32 loanRef) external {
+        _requireMarket(marketId);
+        if (balanceOf(msg.sender, marketId * 2) == 0) revert InsufficientAmount();
         emit CoverLinked(msg.sender, marketId, loanRef);
     }
 
@@ -423,8 +434,8 @@ contract GapMarket is ERC1155, Ownable, ReentrancyGuard {
 
     // ---------------------------------------------------------------- reads
 
-    /// @notice The last YES trade price as a chance in basis points (1200 = 12%).
-    ///         0 means the YES token has not traded.
+    /// @notice The last qualifying YES trade price as a chance in basis points (1200 = 12%).
+    ///         0 means no YES fill has reached `minOddsValue`, or its price rounds to 0.
     function impliedOdds(uint256 marketId) external view returns (uint256) {
         _requireMarket(marketId);
         return _odds(marketId);

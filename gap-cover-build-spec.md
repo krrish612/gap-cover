@@ -11,7 +11,7 @@
 1. The owner or the keeper opens a weekend for a stock token after Friday's close. The contract records Friday's price.
 2. For each token and weekend there are several markets, one per **strike**, such as "opens 5% or more lower".
 3. An underwriter deposits play USDG and receives one YES and one NO token for each unit.
-4. People trade YES and NO tokens through a simple on-chain order book. The last trade price is the market's odds.
+4. People trade YES and NO tokens through a simple on-chain order book. The price of the last YES trade worth at least 10 pUSDG is the market's odds.
 5. Trading stops before the price feed restarts.
 6. Anyone settles the weekend using **the first price-feed update after the pause**.
 7. Winning tokens pay 1 USDG each. Losing tokens pay nothing.
@@ -83,7 +83,8 @@ Mimics Chainlink's `AggregatorV3Interface` closely enough for testing.
 |---|---|---|---|
 | `collateral` | `IERC20` (immutable) | pUSDG | What contracts are paid in |
 | `UNIT` | uint256 | `1e6` | 1 token pays 1 USDG |
-| `feeBps` | uint16 | 100 (1%) | Fee on filled orders; owner can set, max 300 |
+| `feeBps` | uint16 | 100 (1%) | Fee on filled orders; owner can set, max 300. Each offer keeps the rate in force when it was posted |
+| `minOddsValue` | uint256 | `10e6` (10 pUSDG) | A fill must pay at least this to change `lastPrice` |
 | `treasury` | address | deployer | Receives fees |
 | `minPause` | uint32 | 40 hours | A settlement price must be at least this long after Friday's price |
 | `voidAfter` | uint32 | 7 days | This long after the close, anyone can void if the feed has no update since the close |
@@ -123,6 +124,7 @@ struct Offer {
     uint256 amount;         // tokens left
     uint256 price;          // pUSDG per token, 0 < price < UNIT
     bool active;
+    uint16 feeBps;          // fee rate fixed when the offer was posted
 }
 ```
 
@@ -136,15 +138,15 @@ struct Offer {
 |---|---|---|---|
 | `addAsset(feed, symbol)` | Owner | Feed's `decimals()` must be 8 | Adds a token |
 | `setStrikes(int32[])` | Owner | 1-8 strikes, none zero, unique | Used for new weekends |
-| `setFeeBps(uint16)` | Owner | At most 300 | Changes the fee |
+| `setFeeBps(uint16)` | Owner | At most 300 | Changes the fee for offers posted from now on |
 | `setKeeper(address)` | Owner | Zero address removes the keeper | Replaces the keeper |
-| `openWeekend(assetId)` | Owner or keeper | Asset active; no open weekend for it; strikes set; feed's latest `answer > 0` and `updatedAt > 0` | Records Friday's price and round; creates one market per strike; `closeTime = refUpdatedAt + minPause` |
+| `openWeekend(assetId)` | Owner or keeper | Asset active; no open weekend for it; strikes set; feed's latest `answer > 0` and `updatedAt > 0`; `block.timestamp < updatedAt + minPause` (else `TradingClosed`) | Records Friday's price and round; creates one market per strike; `closeTime = refUpdatedAt + minPause` |
 | `mintSet(marketId, amount)` | Anyone | Weekend open; `block.timestamp < closeTime` | Takes `amount × UNIT` pUSDG (`amount` counts whole tokens; each token is worth up to 1 pUSDG); mints `amount` YES and `amount` NO |
 | `burnSet(marketId, amount)` | Anyone | Weekend open | Burns `amount` YES and NO; returns pUSDG |
 | `postOffer(tokenId, amount, price)` | Holder | Before `closeTime`; `0 < price < UNIT` | Moves tokens into the contract; creates a sell offer |
 | `cancelOffer(offerId)` | Maker | Offer active | Returns the remaining tokens |
-| `fillOffer(offerId, amount)` | Anyone | Before `closeTime`; enough left | Buyer pays `amount * price`; fee to treasury; rest to maker; tokens to buyer; records `lastPrice[tokenId]` |
-| `linkCover(marketId, bytes32 loanRef)` | Anyone | — | Emits `CoverLinked(holder, marketId, loanRef)`; no other effect in v0 |
+| `fillOffer(offerId, amount)` | Anyone | Before `closeTime`; enough left | Buyer pays `amount * price`; fee (the offer's rate, rounded down) to treasury; rest to maker; tokens to buyer; records `lastPrice[tokenId]` if `amount * price >= minOddsValue` |
+| `linkCover(marketId, bytes32 loanRef)` | Holder of the market's YES token | Market exists (`BadMarket`); caller's YES balance above 0 (`InsufficientAmount`) | Emits `CoverLinked(holder, marketId, loanRef)`; no other effect in v0 |
 | `settle(weekendId, uint80 roundId)` | Anyone | See settlement rule | Records price, gap and each market's winner |
 | `voidWeekend(weekendId)` | Anyone | Status Open, and either `block.timestamp > closeTime + forceVoidAfter`, or `block.timestamp > closeTime + voidAfter` with a quiet feed (see the voiding rule) | Status Voided |
 | `redeem(tokenId, amount)` | Holder | Weekend Settled or Voided | Burns tokens; pays `UNIT` per winning token, 0 per losing, `UNIT / 2` per token if voided |
@@ -171,13 +173,19 @@ Then:
 
 **Voiding rule:** between 7 and 14 days, a weekend can be voided only if the feed is provably quiet: the latest round is in the reference round's phase and `refUpdatedAt <= latestRoundData().updatedAt < closeTime`. So a losing side cannot void a result that exists, and a zero timestamp, older data or a new phase does not count as quiet. The 14-day path does not read the feed, so a broken feed cannot lock funds.
 
-**Trust and timing limits:** the owner and keeper are trusted to open a weekend only after Friday's close. After 14 days both `settle` and `voidWeekend` are possible, so a valid result must be settled before then.
+**Trust and timing limits:** the owner and keeper are trusted to open a weekend only after Friday's close. After 14 days both `settle` and `voidWeekend` are possible, so a valid result must be settled before then (accepted for v0: anyone, including the winning side, can settle).
+
+**Other accepted limits:**
+- A fill costing less than `10000 / feeBps` units (under 0.0001 pUSDG at 1%) pays no fee.
+- The odds minimum raises the cost of moving the odds but does not stop self-trading: 10 pUSDG of capital and the fee (0.1 pUSDG at 1%) are enough.
+
+**Open question:** the settlement rule assumes the feed publishes nothing between `closeTime` and the market reopening. If the real feed publishes during the weekend, that update settles the market at a stale price. Check this with the data script (section 5.2) before any further use.
 
 #### Read functions (the tokenized parameter)
 
 | Function | Returns |
 |---|---|
-| `impliedOdds(marketId)` | `lastPrice[yesId]` scaled to basis points, e.g. 1200 = 12% |
+| `impliedOdds(marketId)` | `lastPrice[yesId]` scaled to basis points, e.g. 1200 = 12%; 0 if no qualifying trade (or the price rounds to 0) |
 | `weekendSummary(weekendId)` | Asset, prices, close time, status, gap, and each market's strike and odds |
 | `openWeekendOf(assetId)` | The open weekend's ID, or 0 |
 | `getAsset`, `getWeekend`, `getMarket`, `getOffer` | The stored struct for an ID |
@@ -221,6 +229,7 @@ Product pack, section 10: measure past weekend gaps before relying on the idea.
 - Input: Chainlink feed addresses for NVDA, AAPL and SPY on Robinhood Chain (from Chainlink's docs) and an RPC URL.
 - Walk the feed's rounds backwards; find each weekend pause (a gap of over 40 hours between updates).
 - For each: Friday's price, the first price after, and the gap in percent.
+- Also report every feed update between Friday's last price + 40 hours and the market reopening, and any pause that a mid-weekend update splits. This decides the open question in section 4.3, and the script must not assume that pauses exceed 40 hours.
 - Output a CSV and a summary: how many weekends, the median gap, and how often it exceeded 2%, 5% and 10%.
 
 ### 5.3 Testnet price feeds
@@ -238,7 +247,9 @@ On the test network, use `MockPriceFeed`. A `script/simulate-weekend` command pu
 | **Protect my loan** | A calculator: loan size, collateral, liquidation limit → the drop that liquidates you → the strike and number of contracts to buy | Buy the suggested contracts; link them to a loan reference |
 | **Settled** | Past weekends: gap, which markets paid out | Redeem winning tokens |
 
-Rules: show prices as percentages ("12% chance"); show the play-money warning on every page; nothing should mention real money.
+Rules: show prices as percentages ("12% chance"); show "no odds yet" when odds are 0; show the play-money warning on every page; nothing should mention real money.
+
+For each open weekend past `closeTime`, the Home page shows a **Settle** action (with the days left before anyone can void it), so winners do not depend on the keeper.
 
 ---
 
@@ -248,7 +259,7 @@ Rules: show prices as percentages ("12% chance"); show the play-money warning on
 
 - Opening: only the owner or keeper; the owner can rotate the keeper; records the right price and round; can't open twice; rejects a zero or negative price.
 - Mint and burn: balances and pUSDG move correctly; blocked after `closeTime`.
-- Offers: post, partial fill, full fill, cancel; fee goes to treasury; only the maker can cancel; blocked after `closeTime`.
+- Offers: post, partial fill, full fill, cancel; fee goes to treasury at the offer's posted rate; only fills of at least `minOddsValue` move the odds; only the maker can cancel; blocked after `closeTime`.
 - Settlement: accepts the first round after `closeTime`; rejects a later round, an earlier round, and a round before the weekend; computes `gapBps` correctly for up, down and zero moves; each strike's winner is right, including exactly on the strike.
 - Void: blocked before 7 days; at 7 days allowed only if the feed has no update since the close; allowed after 14 days regardless; payout is half per token.
 - Redeem: winners get `UNIT`, losers get 0; can't redeem before settlement.

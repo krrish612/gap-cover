@@ -37,6 +37,8 @@ contract GapMarketHandler is Test {
     mapping(address => uint256) public expectedBalance;
     mapping(uint256 weekendId => GapMarket.Status) public recordedStatus;
     mapping(uint256 weekendId => int256) public recordedSettlePrice;
+    mapping(uint256 offerId => uint256) public feeAtPosting;
+    mapping(uint256 tokenId => uint256) public expectedLastPrice;
     uint256 public forbiddenSuccesses;
 
     /// @notice How often each flow actually ran.
@@ -184,7 +186,7 @@ contract GapMarketHandler is Test {
         uint256 marketId = _findTradableMarket(marketSeed);
         if (marketId == 0) return;
         address actor = _actor(actorSeed);
-        amount = bound(amount, 1, 50);
+        amount = bound(amount, 1, 1_000);
 
         vm.prank(actor);
         gap.mintSet(marketId, amount);
@@ -219,11 +221,17 @@ contract GapMarketHandler is Test {
     function postOffer(uint256 actorSeed, uint256 tokenSeed, uint256 amount, uint256 price) external atCurrentTime {
         (uint256 tokenId, address actor) = _findHeldToken(actorSeed, tokenSeed, true);
         if (tokenId == 0) return;
-        amount = bound(amount, 1, gap.balanceOf(actor, tokenId));
+        uint256 balance = gap.balanceOf(actor, tokenId);
+        // Half of the offers sell the whole balance, so fills large enough to set the odds are common.
+        amount = amount % 2 == 1 ? balance : bound(amount, 1, balance);
         price = bound(price, 1, UNIT - 1);
 
+        uint256 currentFee = gap.feeBps();
+
         vm.prank(actor);
-        gap.postOffer(tokenId, amount, price);
+        uint256 offerId = gap.postOffer(tokenId, amount, price);
+
+        feeAtPosting[offerId] = currentFee;
         ran["post"]++;
     }
 
@@ -232,9 +240,9 @@ contract GapMarketHandler is Test {
         if (offerId == 0) return;
         GapMarket.Offer memory offer = gap.getOffer(offerId);
         address buyer = _actor(actorSeed);
-        amount = bound(amount, 1, offer.amount);
+        amount = amount % 2 == 1 ? offer.amount : bound(amount, 1, offer.amount);
         uint256 cost = amount * offer.price;
-        uint256 fee = cost * gap.feeBps() / 10_000;
+        uint256 fee = cost * feeAtPosting[offerId] / 10_000;
 
         vm.prank(buyer);
         gap.fillOffer(offerId, amount);
@@ -242,6 +250,10 @@ contract GapMarketHandler is Test {
         expectedBalance[buyer] -= cost;
         expectedBalance[offer.maker] += cost - fee;
         feesCharged += fee;
+        if (cost >= 10e6) {
+            expectedLastPrice[offer.tokenId] = offer.price;
+            ran["oddsFill"]++;
+        }
         ran["fill"]++;
     }
 
@@ -528,18 +540,27 @@ contract GapMarketInvariantTest is GapMarketInvariantBase {
         }
     }
 
+    /// @notice Only fills worth at least 10 pUSDG move the last price.
+    function invariant_OnlyQualifyingFillsMoveTheOdds() public view {
+        uint256 lastTokenId = gap.marketCount() * 2 + 1;
+        for (uint256 tokenId = 2; tokenId <= lastTokenId; ++tokenId) {
+            assertEq(gap.lastPrice(tokenId), handler.expectedLastPrice(tokenId));
+        }
+    }
+
     function invariant_NoRefusedCallEverSucceeds() public view {
         assertEq(handler.forbiddenSuccesses(), 0);
     }
 
     /// @dev Shows how often each flow ran in the last run (`forge test -vv`).
     function afterInvariant() public view {
-        string[14] memory flows = [
+        string[15] memory flows = [
             "open",
             "mint",
             "burn",
             "post",
             "fill",
+            "oddsFill",
             "cancel",
             "transfer",
             "settle",
@@ -565,6 +586,9 @@ contract GapMarketHandlerReachabilityTest is GapMarketInvariantBase {
         handler.postOffer(0, 0, 5, 500_000);
         handler.fillOffer(1, 0, 2);
         handler.cancelOffer(0);
+        handler.mintSet(0, 0, 100);
+        handler.postOffer(0, 0, 1, 900_000);
+        handler.fillOffer(1, 0, 1);
         handler.transferTokens(0, 1, 2, 1);
         handler.voidWeekend(0, 0);
         handler.restartFeed(0, 1 hours, 18);
@@ -586,12 +610,13 @@ contract GapMarketHandlerReachabilityTest is GapMarketInvariantBase {
         handler.waitDays(0, 8 days);
         handler.voidWeekend(0, 0);
 
-        string[14] memory flows = [
+        string[15] memory flows = [
             "open",
             "mint",
             "burn",
             "post",
             "fill",
+            "oddsFill",
             "cancel",
             "transfer",
             "settle",

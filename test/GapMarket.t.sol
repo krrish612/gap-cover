@@ -450,6 +450,8 @@ contract GapMarketSetTest is GapMarketBase {
     }
 
     function test_LinkCoverOnlyEmitsAnEvent() public {
+        _mint(borrower, marketId, 1);
+
         vm.expectEmit(address(gap));
         emit GapMarket.CoverLinked(borrower, marketId, bytes32("loan-1"));
         vm.prank(borrower);
@@ -530,7 +532,7 @@ contract GapMarketOfferTest is GapMarketBase {
         assertEq(gap.balanceOf(borrower, yesId), 25);
         assertEq(gap.getOffer(offerId).amount, 35);
         assertTrue(gap.getOffer(offerId).active);
-        assertEq(gap.lastPrice(yesId), 120_000);
+        assertEq(gap.lastPrice(yesId), 0); // 3 pUSDG is under the odds minimum
     }
 
     function test_FullFillClosesTheOffer() public {
@@ -668,10 +670,11 @@ contract GapMarketOfferTest is GapMarketBase {
 
     function test_ImpliedOddsFollowTheLastYesTrade() public {
         assertEq(gap.impliedOdds(marketId), 0);
-        uint256 offerId = _post(underwriter, yesId, 10, 120_000);
+        uint256 offerId = _post(underwriter, yesId, 100, 120_000);
         vm.prank(borrower);
-        gap.fillOffer(offerId, 1);
+        gap.fillOffer(offerId, 90); // 10.8 pUSDG
 
+        assertEq(gap.lastPrice(yesId), 120_000);
         assertEq(gap.impliedOdds(marketId), 1200);
         assertEq(gap.weekendSummary(weekendId).markets[1].oddsBps, 1200);
     }

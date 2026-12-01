@@ -11,8 +11,9 @@ Weekend gap cover markets for tokenized stocks. The full specification is in
 
 Mock contracts and `GapMarket` are written, with unit, fuzz, invariant and scenario
 tests (`forge test -vv`, `forge coverage`). An internal security review is in
-`test/GapMarket.audit.t.sol`; it found issues that are still open, and it is not an
-independent audit. Deploy scripts, keeper, data script and web app are not done yet.
+`test/GapMarket.audit.t.sol`; it is not an independent audit. Some limits are accepted
+and one question about weekend feed updates is still open (spec section 4.3). Deploy
+scripts, keeper, data script and web app are not done yet.
 
 ## Layout
 

@@ -21,8 +21,13 @@ forge coverage
 - `settle` accepts only the first round at or after `closeTime`, in the reference round's
   phase (`roundId >> 64`). The previous round must not be older than the reference. A
   missing round (revert or zero timestamp) never counts as "before close" or "quiet".
-- Open audit findings live in `test/GapMarket.audit.t.sol` (`GapMarketOpenFindings`).
-  Run them with `SHOW_OPEN_FINDINGS=true`.
+- Each offer keeps the fee rate in force when it was posted. Only fills paying at least
+  `minOddsValue` (10 pUSDG) change `lastPrice`.
+- `openWeekend` rejects a price already older than `minPause`. `linkCover` needs an existing
+  market and a YES balance.
+- Accepted and pending audit findings live in `test/GapMarket.audit.t.sol`
+  (`GapMarketOpenFindings`); run them with `SHOW_OPEN_FINDINGS=true`. O-01 (weekend feed
+  updates) is pending the Prompt 8 data.
 - Collateral invariant, exact equality unless pUSDG is sent straight to the contract:
   `balance == open YES * UNIT + settled unredeemed winners * UNIT + voided unredeemed (YES + NO) * UNIT / 2`
 - Never commit a private key. Keys come from environment variables and are never printed.

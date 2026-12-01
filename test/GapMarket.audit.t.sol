@@ -15,8 +15,12 @@ import {PhasedFeed} from "./utils/PhasedFeed.sol";
 // Security audit of GapMarket.
 //
 // F-* findings are fixed. Their tests failed before the fix and are regression tests now.
-// O-* findings are open because the fix is a product decision. Each test asserts the safe
-// behaviour, so it FAILS today. They are skipped by default; to watch them fail:
+// O-* findings were product decisions:
+//     fixed:    O-03 (mitigated), O-05, O-06, O-07
+//     accepted: O-02, O-04
+//     pending:  O-01, until the real feed's weekend behaviour is measured
+// Accepted and pending tests assert the stricter behaviour, so they FAIL today. They are
+// skipped by default; to watch them fail:
 //     SHOW_OPEN_FINDINGS=true forge test --match-contract GapMarketOpenFindings
 // S-* tests check attacks that do not work.
 
@@ -148,7 +152,7 @@ contract AuditF03PreviousRound is GapMarketBase {
     }
 }
 
-/// @notice Open findings. See the header for how to run them.
+/// @notice Accepted and pending findings. See the header for how to run them.
 contract GapMarketOpenFindings is GapMarketBase {
     uint256 internal weekendId;
     uint256 internal marketId;
@@ -165,8 +169,8 @@ contract GapMarketOpenFindings is GapMarketBase {
         yesId = _yes(marketId);
     }
 
-    /// @notice O-01 (High if the real feed does this): an update during the weekend settles
-    ///         the market at a stale price, and the real reopening price is ignored.
+    /// @notice O-01 (High if the real feed does this), PENDING: an update during the weekend
+    ///         settles the market at a stale price, and the reopening price is ignored.
     function test_O01_AWeekendUpdateAtFridaysPriceDoesNotSettle() public openFinding {
         feed.pushPrice(FRIDAY, CLOSE + 1 hours); // Saturday heartbeat
         uint80 heartbeat = feed.latestRoundId();
@@ -176,7 +180,8 @@ contract GapMarketOpenFindings is GapMarketBase {
         gap.settle(weekendId, heartbeat);
     }
 
-    /// @notice O-02 (Medium): after 14 days the losing side can void a result nobody settled.
+    /// @notice O-02 (Medium), ACCEPTED for v0: after 14 days the losing side can void a
+    ///         result nobody settled. Anyone, including the winner, can settle before then.
     function test_O02_ALosingSideCannotVoidAValidResult() public openFinding {
         _restartFeed(184e8);
         vm.warp(uint256(CLOSE) + 14 days + 1);
@@ -186,28 +191,7 @@ contract GapMarketOpenFindings is GapMarketBase {
         gap.voidWeekend(weekendId);
     }
 
-    /// @notice O-03 (Medium): buying your own one-token offer sets the odds for about the fee.
-    function test_O03_ATinySelfTradeDoesNotMoveTheOdds() public openFinding {
-        _mint(underwriter, marketId, 100);
-        uint256 honest = _post(underwriter, yesId, 10, 120_000);
-        vm.prank(borrower);
-        gap.fillOffer(honest, 10);
-        assertEq(gap.impliedOdds(marketId), 1200);
-
-        address attacker = makeAddr("attacker");
-        _fund(attacker);
-        _mint(attacker, marketId, 1);
-        uint256 bait = _post(attacker, yesId, 1, UNIT - 1);
-        vm.startPrank(attacker);
-        gap.fillOffer(bait, 1);
-        gap.burnSet(marketId, 1); // takes the deposit back
-        vm.stopPrank();
-        assertEq(10_000e6 - usdg.balanceOf(attacker), 9_999); // total cost: under 0.01 pUSDG
-
-        assertEq(gap.impliedOdds(marketId), 1200);
-    }
-
-    /// @notice O-04 (Low): a fill costing under 100 units pays no fee at 1%.
+    /// @notice O-04 (Low), ACCEPTED: a fill costing under 100 units pays no fee at 1%.
     function test_O04_EveryFillPaysAFee() public openFinding {
         _mint(underwriter, marketId, 1);
         uint256 offerId = _post(underwriter, yesId, 1, 99);
@@ -217,33 +201,184 @@ contract GapMarketOpenFindings is GapMarketBase {
 
         assertGt(usdg.balanceOf(treasury), 0);
     }
+}
 
-    /// @notice O-05 (Low): a fee change applies to offers already posted.
-    function test_O05_APostedOfferKeepsItsFee() public openFinding {
+/// @notice O-03 (Medium), MITIGATED: only fills paying at least `minOddsValue` move the odds.
+///         This raises the price of setting the odds. It does not stop self-trading.
+contract AuditO03Odds is GapMarketBase {
+    uint256 internal marketId;
+    uint256 internal yesId;
+    address internal attacker = makeAddr("attacker");
+
+    function setUp() public override {
+        super.setUp();
+        (, marketId) = _open();
+        yesId = _yes(marketId);
+        _fund(attacker);
+        // An honest trade: 100 tokens at 12% is 12 pUSDG.
         _mint(underwriter, marketId, 100);
-        uint256 offerId = _post(underwriter, yesId, 100, 500_000);
-        uint256 before = usdg.balanceOf(underwriter);
-        gap.setFeeBps(300);
-
+        uint256 honest = _post(underwriter, yesId, 100, 120_000);
         vm.prank(borrower);
-        gap.fillOffer(offerId, 100);
-
-        assertEq(usdg.balanceOf(underwriter) - before, 49_500_000); // proceeds at 1%
+        gap.fillOffer(honest, 100);
+        assertEq(gap.impliedOdds(marketId), 1200);
     }
 
-    /// @notice O-06 (Low): a weekend can be opened after its own close, so nobody can trade it.
-    function test_O06_AnAlreadyClosedWeekendCannotBeOpened() public openFinding {
-        gap.settle(weekendId, _restartFeed(FRIDAY));
-        vm.warp(block.timestamp + 5 days); // the latest round is now 5 days old
+    function test_O03_ATinySelfTradeDoesNotMoveTheOdds() public {
+        _selfTrade(1, UNIT - 1);
 
-        vm.expectRevert();
+        assertEq(gap.impliedOdds(marketId), 1200);
+    }
+
+    function test_O03_AFeeFreeDustTradeDoesNotMoveTheOdds() public {
+        _selfTrade(1, 99);
+
+        assertEq(gap.impliedOdds(marketId), 1200);
+    }
+
+    function test_O03_AFillOneUnitUnderTheMinimumDoesNotMoveTheOdds() public {
+        _selfTrade(11, 909_090); // 9.99999 pUSDG
+
+        assertEq(gap.impliedOdds(marketId), 1200);
+    }
+
+    function test_O03_AFillExactlyAtTheMinimumMovesTheOdds() public {
+        _selfTrade(20, 500_000); // 10 pUSDG
+
+        assertEq(gap.impliedOdds(marketId), 5000);
+    }
+
+    function test_O03_ASmallFillStillTrades() public {
+        _selfTrade(1, 500_000);
+
+        assertEq(gap.getOffer(gap.offerCount()).amount, 0);
+    }
+
+    /// @dev The remaining risk: 10 pUSDG of capital and a 0.1 pUSDG fee still set the odds.
+    function test_O03_RemainingRisk_ASelfTradeAtTheMinimumCostsOnlyTheFee() public {
+        _selfTrade(20, 500_000);
+
+        assertEq(10_000e6 - usdg.balanceOf(attacker), 100_000);
+        assertEq(gap.impliedOdds(marketId), 5000);
+    }
+
+    /// @dev Mints a set, buys the attacker's own YES offer, then burns the set again.
+    function _selfTrade(uint256 amount, uint256 price) internal {
+        _mint(attacker, marketId, amount);
+        uint256 bait = _post(attacker, yesId, amount, price);
+        vm.startPrank(attacker);
+        gap.fillOffer(bait, amount);
+        gap.burnSet(marketId, amount);
+        vm.stopPrank();
+    }
+}
+
+/// @notice O-05 (Low), FIXED: an offer keeps the fee that applied when it was posted.
+contract AuditO05OfferFee is GapMarketBase {
+    uint256 internal marketId;
+    uint256 internal yesId;
+
+    function setUp() public override {
+        super.setUp();
+        (, marketId) = _open();
+        yesId = _yes(marketId);
+        _mint(underwriter, marketId, 200);
+    }
+
+    function test_O05_APostedOfferKeepsItsFee() public {
+        uint256 offerId = _post(underwriter, yesId, 100, 500_000);
+        gap.setFeeBps(300);
+
+        assertEq(_makerProceeds(offerId, 100), 49_500_000); // 50 pUSDG less 1%
+        assertEq(usdg.balanceOf(treasury), 500_000);
+        assertEq(gap.getOffer(offerId).feeBps, 100);
+    }
+
+    function test_O05_ALaterFeeCutDoesNotChangeAPostedOffer() public {
+        uint256 offerId = _post(underwriter, yesId, 100, 500_000);
+        gap.setFeeBps(0);
+
+        assertEq(_makerProceeds(offerId, 100), 49_500_000);
+    }
+
+    function test_O05_ANewOfferUsesTheNewFee() public {
+        gap.setFeeBps(300);
+        uint256 offerId = _post(underwriter, yesId, 100, 500_000);
+
+        assertEq(_makerProceeds(offerId, 100), 48_500_000);
+        assertEq(gap.getOffer(offerId).feeBps, 300);
+    }
+
+    function _makerProceeds(uint256 offerId, uint256 amount) internal returns (uint256) {
+        uint256 before = usdg.balanceOf(underwriter);
+        vm.prank(borrower);
+        gap.fillOffer(offerId, amount);
+        return usdg.balanceOf(underwriter) - before;
+    }
+}
+
+/// @notice O-06 (Low), FIXED: a weekend that would already be closed cannot be opened.
+contract AuditO06StaleOpen is GapMarketBase {
+    function test_O06_AnAlreadyClosedWeekendCannotBeOpened() public {
+        vm.warp(FRIDAY_TIME + 5 days); // the latest round is now 5 days old
+
+        vm.expectRevert(GapMarket.TradingClosed.selector);
         gap.openWeekend(assetId);
     }
 
-    /// @notice O-07 (Info): `linkCover` accepts any market ID and a caller with no cover.
-    function test_O07_LinkCoverNeedsARealMarket() public openFinding {
-        vm.expectRevert();
+    function test_O06_CannotOpenExactlyAtItsCloseTime() public {
+        vm.warp(CLOSE);
+
+        vm.expectRevert(GapMarket.TradingClosed.selector);
+        gap.openWeekend(assetId);
+    }
+
+    function test_O06_CanOpenOneSecondBeforeItsCloseTime() public {
+        vm.warp(CLOSE - 1);
+
+        gap.openWeekend(assetId);
+
+        assertEq(gap.openWeekendOf(assetId), 1);
+    }
+}
+
+/// @notice O-07 (Info), FIXED: `linkCover` needs a real market and a YES balance.
+contract AuditO07LinkCover is GapMarketBase {
+    uint256 internal marketId;
+
+    function setUp() public override {
+        super.setUp();
+        (, marketId) = _open();
+    }
+
+    function test_O07_LinkCoverNeedsARealMarket() public {
+        vm.expectRevert(GapMarket.BadMarket.selector);
         gap.linkCover(999, bytes32("loan"));
+    }
+
+    function test_O07_LinkCoverNeedsAYesBalance() public {
+        vm.expectRevert(GapMarket.InsufficientAmount.selector);
+        vm.prank(borrower);
+        gap.linkCover(marketId, bytes32("loan"));
+    }
+
+    function test_O07_NoTokensAloneAreNotCover() public {
+        _mint(underwriter, marketId, 1);
+        uint256 noId = _no(marketId);
+        vm.prank(underwriter);
+        gap.safeTransferFrom(underwriter, borrower, noId, 1, "");
+
+        vm.expectRevert(GapMarket.InsufficientAmount.selector);
+        vm.prank(borrower);
+        gap.linkCover(marketId, bytes32("loan"));
+    }
+
+    function test_O07_AYesHolderCanLink() public {
+        _mint(borrower, marketId, 1);
+
+        vm.expectEmit(address(gap));
+        emit GapMarket.CoverLinked(borrower, marketId, bytes32("loan"));
+        vm.prank(borrower);
+        gap.linkCover(marketId, bytes32("loan"));
     }
 }
 
@@ -354,17 +489,17 @@ contract AuditS01Reentrancy is GapMarketBase {
     }
 
     function test_S01_FillHookCannotReenterAndSeesFinalState() public {
-        _mint(underwriter, marketId, 10);
-        uint256 offerId = _post(underwriter, yesId, 10, 120_000);
+        _mint(underwriter, marketId, 100);
+        uint256 offerId = _post(underwriter, yesId, 100, 120_000);
         probe.watch(offerId, yesId);
 
-        probe.fill(offerId, 4);
+        probe.fill(offerId, 90); // 10.8 pUSDG, enough to set the odds
 
         _assertAllBlocked();
-        assertEq(probe.seenOfferAmount(), 6);
+        assertEq(probe.seenOfferAmount(), 10);
         assertEq(probe.seenLastPrice(), 120_000);
-        assertEq(probe.seenOwnBalance(), 4);
-        assertEq(probe.seenCollateral(), 10 * UNIT);
+        assertEq(probe.seenOwnBalance(), 90);
+        assertEq(probe.seenCollateral(), 100 * UNIT);
     }
 
     function test_S01_CancelHookCannotReenterAndSeesFinalState() public {
