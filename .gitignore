@@ -7,8 +7,10 @@
 out/
 cache/
 broadcast/
+.next/
 
 # Dependencies
 node_modules/
-# Vendored libraries: restore with the `forge install` command in README.md
-lib/
+# Vendored Foundry libraries: restore with the `forge install` command in README.md.
+# The leading slash keeps other folders named lib, such as web/lib/, tracked.
+/lib/
