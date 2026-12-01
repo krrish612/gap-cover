@@ -1,0 +1,3 @@
+# gstack's check runner cannot read the `gstack:verify:` line from a file with CRLF
+# endings, which core.autocrlf=true would otherwise produce on Windows.
+CLAUDE.md text eol=lf
