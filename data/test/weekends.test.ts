@@ -89,3 +89,74 @@ describe('analyseWeekends: a standard weekend', () => {
     ]);
   });
 });
+
+// Audit finding O-01. Friday's price is from 5 Dec 00:59Z, so a market opened on it closes
+// 40 hours later, on 6 Dec 16:59Z, and any update from then on can settle it.
+describe('analyseWeekends: updates during the weekend', () => {
+  const closeTime = friday.updatedAt + 40n * 3600n;
+  const around = (...mid: Round[]) => only([friday, ...mid, sunday]);
+
+  it('notes a heartbeat that splits the pause but comes before the close', () => {
+    const heartbeat = price('2026-12-05T18:00:00Z', 180);
+    const row = around(heartbeat);
+    expect(row.midUpdates).toEqual([heartbeat]);
+    expect(row.earlyUpdates).toEqual([]);
+    expect(row.longestQuietSeconds).toBe(sunday.updatedAt - heartbeat.updatedAt);
+    expect(row.longestQuietSeconds).toBeLessThan(40n * 3600n);
+    // The weekend is still measured from Friday to the real reopening.
+    expect(row.pauseSeconds).toBe(sunday.updatedAt - friday.updatedAt);
+    expect(row.gapPercent).toBeCloseTo(-8, 6);
+  });
+
+  it.each([
+    ['one second before Friday + 40 h', -1n, 0],
+    ['exactly at Friday + 40 h', 0n, 1],
+    ['after Friday + 40 h', 1800n, 1],
+  ])('classes an update %s', (_label, offset, early) => {
+    const update = { roundId: 900n, answer: friday.answer, updatedAt: closeTime + offset };
+    expect(around(update).earlyUpdates).toHaveLength(early);
+  });
+
+  it('flags an early update even after a quiet stretch longer than 40 hours', () => {
+    const update = price('2026-12-06T18:00:00Z', 180);
+    const row = around(update);
+    expect(row.longestQuietSeconds).toBeGreaterThan(40n * 3600n);
+    expect(row.earlyUpdates).toEqual([update]);
+  });
+
+  it('keeps every chunk of a pause split by several heartbeats', () => {
+    const beats = [
+      price('2026-12-05T13:00:00Z', 180),
+      price('2026-12-06T01:00:00Z', 179),
+      price('2026-12-06T17:00:00Z', 178),
+    ];
+    const row = around(...beats);
+    expect(row.midUpdates).toEqual(beats);
+    expect(row.earlyUpdates).toEqual([beats[2]]);
+    expect(row.longestQuietSeconds).toBe((beats[2]?.updatedAt ?? 0n) - (beats[1]?.updatedAt ?? 0n));
+  });
+});
+
+describe('analyseWeekends: bad data', () => {
+  it.each([
+    [1.8, 'price scale changed'],
+    [18_000, 'price scale changed'],
+    [0, 'a price is not positive'],
+    [-1, 'a price is not positive'],
+  ])('leaves a reopening price of %s out of the statistics', (dollars, reason) => {
+    const row = only([friday, price('2026-12-07T01:00:12Z', dollars)]);
+    expect(row.excluded).toBe(reason);
+    expect(row.gapPercent).toBeNaN();
+  });
+
+  it('keeps a large but believable gap', () => {
+    expect(only([friday, price('2026-12-07T01:00:12Z', 90)]).excluded).toBeNull();
+  });
+
+  it('lists pauses over 40 hours that are not weekends', () => {
+    const tuesday = price('2026-12-08T12:00:00Z', 168);
+    const thursdayLate = price('2026-12-10T12:00:00Z', 169);
+    const result = analyseWeekends([...quiet, tuesday, thursdayLate]);
+    expect(result.otherPauses).toEqual([{ from: tuesday, to: thursdayLate }]);
+  });
+});

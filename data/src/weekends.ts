@@ -5,6 +5,10 @@ import type { Round } from './history.ts';
 export const GRACE_SECONDS = 300n;
 /** A price this far from a boundary says nothing about that weekend. */
 const STALE_SECONDS = 4n * 86_400n;
+/** `GapMarket.minPause`: a market's `closeTime` is Friday's update time plus this. */
+export const MIN_PAUSE_SECONDS = 40n * 3600n;
+/** A price that differs more than this many times is on another scale, not a market move. */
+const MAX_PRICE_RATIO = 5n;
 
 export interface WeekendRow {
   lastDay: string;
@@ -18,6 +22,8 @@ export interface WeekendRow {
   gapPercent: number;
   /** Updates published while the market was closed. */
   midUpdates: Round[];
+  /** Those at or after Friday + 40 h: each could settle a market on a stale price (O-01). */
+  earlyUpdates: Round[];
   /** Why the gap is left out of the statistics, or null. */
   excluded: string | null;
 }
@@ -25,10 +31,18 @@ export interface WeekendRow {
 export interface Analysis {
   rows: WeekendRow[];
   unmeasured: { lastDay: string; reason: string }[];
+  /** Pauses over 40 hours that overlap no calendar weekend. */
+  otherPauses: { from: Round; to: Round }[];
 }
 
 const percentChange = (from: bigint, to: bigint): number =>
   Number(((to - from) * 100_000_000n) / from) / 1_000_000;
+
+function exclusion(from: bigint, to: bigint): string | null {
+  if (from <= 0n || to <= 0n) return 'a price is not positive';
+  const jumped = to > from * MAX_PRICE_RATIO || from > to * MAX_PRICE_RATIO;
+  return jumped ? 'price scale changed' : null;
+}
 
 function longestStep(rounds: readonly Round[]): bigint {
   return rounds.reduce((longest, round, index) => {
@@ -51,26 +65,40 @@ function measure(weekend: Weekend, rounds: readonly Round[]): WeekendRow | strin
   if (reopen.updatedAt > reopensAt + STALE_SECONDS) return 'no price for days after the reopening';
 
   const span = rounds.slice(start, end + 1);
-  const priced = friday.answer > 0n && reopen.answer > 0n;
+  const midUpdates = span.slice(1, -1);
+  const closeTime = friday.updatedAt + MIN_PAUSE_SECONDS;
+  const excluded = exclusion(friday.answer, reopen.answer);
   return {
     lastDay,
     friday,
     reopen,
     pauseSeconds: reopen.updatedAt - friday.updatedAt,
     longestQuietSeconds: longestStep(span),
-    gapPercent: priced ? percentChange(friday.answer, reopen.answer) : Number.NaN,
-    midUpdates: span.slice(1, -1),
-    excluded: priced ? null : 'a price is not positive',
+    gapPercent: excluded ? Number.NaN : percentChange(friday.answer, reopen.answer),
+    midUpdates,
+    earlyUpdates: midUpdates.filter((r) => r.updatedAt >= closeTime),
+    excluded,
   };
+}
+
+function pausesOutside(rounds: readonly Round[], weekends: readonly Weekend[]): Analysis['otherPauses'] {
+  return rounds.slice(1).flatMap((to, index) => {
+    const from = rounds[index];
+    if (!from || to.updatedAt - from.updatedAt <= MIN_PAUSE_SECONDS) return [];
+    const weekend = weekends.some((w) => from.updatedAt < w.reopensAt && to.updatedAt > w.closesAt);
+    return weekend ? [] : [{ from, to }];
+  });
 }
 
 /** Measures every calendar weekend covered by `rounds`, which must be oldest first. */
 export function analyseWeekends(rounds: readonly Round[]): Analysis {
-  const analysis: Analysis = { rows: [], unmeasured: [] };
+  const analysis: Analysis = { rows: [], unmeasured: [], otherPauses: [] };
   const first = rounds[0];
   const last = rounds.at(-1);
   if (!first || !last) return analysis;
-  for (const weekend of weekendsBetween(first.updatedAt, last.updatedAt)) {
+  const weekends = weekendsBetween(first.updatedAt, last.updatedAt);
+  analysis.otherPauses = pausesOutside(rounds, weekends);
+  for (const weekend of weekends) {
     const result = measure(weekend, rounds);
     if (typeof result === 'string') {
       analysis.unmeasured.push({ lastDay: weekend.lastDay, reason: result });
