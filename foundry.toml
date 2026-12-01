@@ -5,6 +5,8 @@ script = "script"
 out = "out"
 cache_path = "cache"
 libs = ["lib"]
+# The deploy script writes the web app's address file; nothing else may be written.
+fs_permissions = [{ access = "read-write", path = "web/src/config" }]
 
 solc_version = "0.8.24"
 # Set explicitly: Foundry's newest default EVM target is not supported by solc 0.8.24.
