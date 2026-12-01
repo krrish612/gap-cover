@@ -13,8 +13,8 @@ Mock contracts and `GapMarket` are written, with unit, fuzz, invariant and scena
 tests (`forge test -vv`, `forge coverage`). An internal security review is in
 `test/GapMarket.audit.t.sol`; it is not an independent audit. Some limits are accepted
 and one question about weekend feed updates is still open (spec section 4.3). Deploy and
-simulation scripts are written and tested locally; nothing has been deployed to a live
-network. The keeper, data script and web app are not done yet.
+simulation scripts and the keeper are written and tested locally; nothing has been deployed
+to a live network. The data script and web app are not done yet.
 
 ## Layout
 
@@ -32,6 +32,7 @@ network. The keeper, data script and web app are not done yet.
 
 - [Foundry](https://getfoundry.sh/) (set up with v1.10.1). On Windows, use Git Bash.
 - Solidity 0.8.24 (Foundry downloads it automatically)
+- Node.js 24 or newer, for the keeper
 - OpenZeppelin Contracts v5.1.0 and forge-std v1.17.0
 
 If `lib/` is missing, restore it:
@@ -45,6 +46,8 @@ forge install --no-git OpenZeppelin/openzeppelin-contracts@v5.1.0 foundry-rs/for
 ```bash
 forge build
 forge test
+npm ci --prefix keeper          # once
+npm --prefix keeper run check   # types, lint, tests; run `forge build` first
 ```
 
 ## Deploy to a test network
@@ -84,3 +87,32 @@ every winning token. It is safe to run again after a failure.
 
 Locally, use `anvil`'s test accounts and skip the wait with
 `cast rpc evm_increaseTime 600` then `cast rpc evm_mine`.
+
+## Run the keeper
+
+The keeper opens weekends after Friday 20:00 New York time, settles them once the feed
+restarts, and voids expired ones. It reads `.env` (or the file named by `ENV_FILE`);
+variables already set in the shell win. `PRIVATE_KEY` must be the owner or the keeper to
+open weekends; any funded wallet can settle and void. Test networks only.
+
+```bash
+cd keeper
+npm ci
+npm run keeper -- --dry-run          # prints what it would do; sends nothing
+npm run keeper                       # one pass, then exits
+npm run keeper -- --mode=settle      # or open, or void
+```
+
+Run it on a schedule, for example every 15 minutes. Exit code 1 means something failed.
+Warnings (a stale price, a feed that is not quiet) do not change the exit code.
+
+How it behaves:
+
+- It uses the latest block's timestamp. An idle local `anvil` does not move on by itself:
+  `cast rpc evm_mine` first.
+- It opens only while Friday 20:00 to Sunday 20:00 New York time, and only on a price whose
+  trading period ends before that window does.
+- After 14 days, `auto` still settles a result that can be proved and voids anything else.
+  `--mode=void` voids without looking for a result.
+- After a feed phase change, only the reference round's phase can settle. If that phase
+  published nothing after the close, the weekend can only be voided, after 14 days.

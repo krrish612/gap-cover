@@ -10,13 +10,15 @@ forge build        # must produce no warnings
 forge lint
 forge test -vv
 forge coverage
+npm --prefix keeper run check   # tsc, eslint (no warnings), vitest; needs forge build first
 ```
 
 gstack's check runner (`/build-check`, called `/verify` before gstack 1.105) reads this line:
 
-gstack:verify: forge build && forge lint && forge test
+gstack:verify: forge build && forge lint && forge test && npm --prefix keeper run check
 
 `forge build` and `forge lint` exit 0 when they only warn, so also read the output.
+On a fresh clone run `npm ci --prefix keeper` first.
 
 ## Rules that must not regress
 
@@ -44,6 +46,17 @@ gstack:verify: forge build && forge lint && forge test
 - Read keys with `TestnetScript._envKey`. Never pass a key to `vm.parseUint` or log it:
   `-vvvv` traces print cheatcode arguments.
 - `deployments.json` is written only on `--broadcast`.
+
+## Keeper
+
+- Never print a value from the environment. Everything logged goes through the redactor;
+  print `describeError(error)`, never an error object.
+- A reverted round read is "missing" (`null`). A failed request throws. Never merge the two.
+- Retry reads only. Never resend a transaction.
+- `--dry-run` sends nothing, and an unknown argument stops the run.
+- A new contract function or error used by the keeper goes in `keeper/src/abi.ts`;
+  `abi.test.ts` compares it with `out/`.
+- No literal private key in tests: generate one per run.
 
 ## Working conventions
 
@@ -78,7 +91,7 @@ Applies to Prompts 6–10. Run one prompt at a time and stop at the end of each.
 
 - Do not upgrade Solidity 0.8.24 or OpenZeppelin 5.1.0.
 - Do not use `/gstack-ship` here: it opens pull requests, and this project pushes to `main`.
-- When `keeper/` or `web/` gain tests, add them to the `gstack:verify:` line.
+- When `web/` gains tests, add them to the `gstack:verify:` line (the keeper's are in it).
 
 ## Git Commit & Push Cadence
 

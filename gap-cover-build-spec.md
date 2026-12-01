@@ -214,13 +214,17 @@ Then:
 
 ### 5.1 Keeper (`keeper/`)
 
-A TypeScript script using viem, run on a schedule (cron or GitHub Actions):
+A TypeScript script using viem, run on a schedule (cron or GitHub Actions). Each run makes one pass and exits: 0 if nothing failed, 1 otherwise.
 
 - Uses the owner account or the address set with `setKeeper`; only those two can open weekends.
-- **Friday, after 20:00 New York time:** call `openWeekend` for each active asset with no open weekend.
-- **Sunday, after the feed restarts:** for each open weekend past `closeTime`, find the first round at or after `closeTime` by walking back from the latest round, then call `settle`. This must happen within 14 days of the close, after which anyone can void.
+- **Friday, after 20:00 New York time:** call `openWeekend` for each active asset with no open weekend. The window lasts until Sunday 20:00 New York time. The price must be valid, `now < updatedAt + minPause`, and `updatedAt + minPause` must also fall inside the window, so trading closes before the market reopens (this refuses a weekend-published price).
+- **Sunday, after the feed restarts:** for each open weekend past `closeTime`, find the first round at or after `closeTime` by walking back from the latest round, then call `settle`. This must happen within 14 days of the close, after which anyone can void. If the feed has moved to a new phase, or the walk is longer than `MAX_ROUND_WALK` (default 500), search forward from the reference round inside its phase.
 - **Any time:** void weekends that meet the voiding rule (section 4.3).
-- Reads the private key from an environment variable; never logs it.
+- `--mode=auto` (default) settles, then voids, then opens, so after 14 days a result that can still be proved is settled and anything else is voided. `--mode=open|settle|void` does one of these.
+- `--dry-run` simulates and prints each call without sending it.
+- The time is the latest block's timestamp. Only reads are retried; a transaction is never resent.
+- Runs on test networks only (31337, 46630, 421614).
+- Reads the RPC URL, contract address and private key from environment variables or `.env`; never logs the key.
 
 ### 5.2 Gap measurement (`data/`)
 
