@@ -209,12 +209,13 @@ function Body({ marketId }: { marketId: number }) {
   return (
     <div className="space-y-5">
       <header>
-        <p className="hint">
-          <Link href="/" className="underline">
+        <nav aria-label="Breadcrumb" className="hint flex items-center gap-2">
+          <Link href="/" className="inline-flex min-h-[44px] items-center underline">
             Markets
-          </Link>{' '}
-          / {weekend.symbol}
-        </p>
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span>{weekend.symbol}</span>
+        </nav>
         <h1 className="mt-1 text-3xl font-bold">
           {weekend.symbol}: {strikeLabel(strikeBps)}
         </h1>
@@ -258,7 +259,7 @@ function Body({ marketId }: { marketId: number }) {
         </dl>
         {!open ? (
           <p className="mt-3">
-            <Link href="/settled" className="font-semibold text-brand underline">
+            <Link href="/settled" className="inline-flex min-h-[44px] items-center font-semibold text-brand underline">
               Go to Settled to redeem
             </Link>
           </p>
@@ -297,7 +298,8 @@ function Body({ marketId }: { marketId: number }) {
         )}
       </section>
 
-      <section className="card p-4 sm:p-5" aria-labelledby="sets">
+      {open ? (
+<section className="card p-4 sm:p-5" aria-labelledby="sets">
         <h2 id="sets" className="text-lg font-bold">
           Make or return a set
         </h2>
@@ -347,13 +349,15 @@ function Body({ marketId }: { marketId: number }) {
           </button>
         </div>
       </section>
+      ) : null}
 
       <div className="grid gap-5 md:grid-cols-2">
         <Offers side="YES" offers={yesOffers} {...common} />
         <Offers side="NO" offers={noOffers} {...common} />
       </div>
 
-      <section className="card p-4 sm:p-5" aria-labelledby="sell">
+      {tradable ? (
+<section className="card p-4 sm:p-5" aria-labelledby="sell">
         <h2 id="sell" className="text-lg font-bold">
           Sell tokens
         </h2>
@@ -433,6 +437,7 @@ function Body({ marketId }: { marketId: number }) {
           </p>
         ) : null}
       </section>
+      ) : null}
 
       <div className="space-y-1">
         <WalletNotice />
@@ -444,7 +449,7 @@ function Body({ marketId }: { marketId: number }) {
 
 export function MarketView({ marketId }: { marketId: number }) {
   return (
-    <DeploymentGate>
+    <DeploymentGate heading="h1">
       <Body marketId={marketId} />
     </DeploymentGate>
   );
