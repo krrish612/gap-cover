@@ -1,0 +1,112 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { usePublicClient } from 'wagmi';
+import { feedAbi, gapMarketAbi } from '@/config/abi';
+import { useChainNow, useDeployment, useWriteState } from '@/hooks/useDeployment';
+import type { WeekendInfo } from '@/hooks/useGapData';
+import { useTx } from '@/hooks/useTx';
+import { formatPrice } from '@/lib/format';
+import { findSettleRound, type RoundReader } from '@/lib/settle-round';
+import { voidWindow } from '@/lib/time';
+import { WalletNotice } from './DeploymentGate';
+import { TxStatus } from './ui';
+
+/** For an open weekend past its close: settle it, or see how long until it can be voided. */
+export function SettleAction({ weekend }: { weekend: WeekendInfo }) {
+  const { chainId, deployment } = useDeployment();
+  const client = usePublicClient({ chainId });
+  const write = useWriteState();
+  const now = useChainNow();
+  const tx = useTx();
+
+  const found = useQuery({
+    queryKey: ['settle-round', chainId, weekend.id, weekend.feed],
+    enabled: Boolean(client),
+    refetchInterval: 10_000,
+    queryFn: async () => {
+      if (!client) return null;
+      const reader: RoundReader = {
+        async round(roundId) {
+          try {
+            const [, answer, , updatedAt] = await client.readContract({
+              address: weekend.feed,
+              abi: feedAbi,
+              functionName: 'getRoundData',
+              args: [roundId],
+            });
+            return { answer, updatedAt };
+          } catch {
+            return null; // a round that reverts is a missing round
+          }
+        },
+      };
+      return findSettleRound(reader, {
+        refRoundId: weekend.refRoundId,
+        refUpdatedAt: weekend.refUpdatedAt,
+        closeTime: weekend.closeTime,
+      });
+    },
+  });
+
+  const window = voidWindow(now, Number(weekend.closeTime));
+  const result = found.data;
+
+  return (
+    <div className="mt-3 rounded-lg border border-line bg-bg p-3" aria-label={`Settle ${weekend.symbol}`}>
+      <p className="font-semibold">Trading has closed. This weekend can be settled.</p>
+      {result?.kind === 'found' ? (
+        <>
+          <p className="hint mt-1">
+            The first price after the close is {formatPrice(result.answer)}. Anyone can settle with it.
+          </p>
+          <button
+            type="button"
+            className="btn mt-3"
+            disabled={!write.ready || tx.busy || !deployment}
+            onClick={() =>
+              deployment &&
+              tx.run(`Settle ${weekend.symbol}`, (send) =>
+                send({
+                  address: deployment.gapMarket,
+                  abi: gapMarketAbi,
+                  functionName: 'settle',
+                  args: [BigInt(weekend.id), result.roundId],
+                }),
+              )
+            }
+          >
+            Settle {weekend.symbol}
+          </button>
+        </>
+      ) : (
+        <p className="hint mt-1">{result?.reason ?? 'Looking for the first price after the close...'}</p>
+      )}
+      <p className="hint mt-2">
+        {window.daysToQuietVoid > 0
+          ? `Nobody can void it for ${window.daysToQuietVoid} more day${window.daysToQuietVoid === 1 ? '' : 's'}.`
+          : `It can now be voided if the feed stayed quiet. Anyone can void it in ${window.daysToForceVoid} day${window.daysToForceVoid === 1 ? '' : 's'}${window.daysToForceVoid === 0 ? ' (now)' : ''}.`}{' '}
+        A voided weekend pays half for every token.
+      </p>
+      {window.daysToQuietVoid === 0 && result?.kind !== 'found' ? (
+        <button
+          type="button"
+          className="btn btn-quiet mt-2"
+          disabled={!write.ready || tx.busy || !deployment}
+          onClick={() =>
+            deployment &&
+            tx.run(`Void ${weekend.symbol}`, (send) =>
+              send({ address: deployment.gapMarket, abi: gapMarketAbi, functionName: 'voidWeekend', args: [BigInt(weekend.id)] }),
+            )
+          }
+        >
+          Void this weekend
+        </button>
+      ) : null}
+      <div className="mt-2 space-y-1">
+        <WalletNotice />
+        <TxStatus state={tx.state} />
+      </div>
+    </div>
+  );
+}
