@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { usePublicClient } from 'wagmi';
 import { feedAbi, gapMarketAbi } from '@/config/abi';
 import { useChainNow, useDeployment, useWriteState } from '@/hooks/useDeployment';
@@ -19,6 +20,7 @@ export function SettleAction({ weekend }: { weekend: WeekendInfo }) {
   const write = useWriteState();
   const now = useChainNow();
   const tx = useTx();
+  const [confirmVoid, setConfirmVoid] = useState(false);
 
   const found = useQuery({
     queryKey: ['settle-round', chainId, weekend.id, weekend.feed],
@@ -80,7 +82,7 @@ export function SettleAction({ weekend }: { weekend: WeekendInfo }) {
           </button>
         </>
       ) : (
-        <p className="hint mt-1">{result?.reason ?? 'Looking for the first price after the close...'}</p>
+        <p className="hint mt-1">{result?.reason ?? 'Looking for the first price after the close…'}</p>
       )}
       <p className="hint mt-2">
         {window.daysToQuietVoid > 0
@@ -89,19 +91,33 @@ export function SettleAction({ weekend }: { weekend: WeekendInfo }) {
         A voided weekend pays half for every token.
       </p>
       {window.daysToQuietVoid === 0 && result?.kind !== 'found' ? (
-        <button
-          type="button"
-          className="btn btn-quiet mt-2"
-          disabled={!write.ready || tx.busy || !deployment}
-          onClick={() =>
-            deployment &&
-            tx.run(`Void ${weekend.symbol}`, (send) =>
-              send({ address: deployment.gapMarket, abi: gapMarketAbi, functionName: 'voidWeekend', args: [BigInt(weekend.id)] }),
-            )
-          }
-        >
-          Void this weekend
-        </button>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          {confirmVoid ? (
+            <>
+              <p className="w-full font-semibold">Void it? This cannot be undone. Every token will pay 0.50 pUSDG.</p>
+              <button
+                type="button"
+                className="btn"
+                disabled={!write.ready || tx.busy || !deployment}
+                onClick={() =>
+                  deployment &&
+                  tx.run(`Void ${weekend.symbol}`, (send) =>
+                    send({ address: deployment.gapMarket, abi: gapMarketAbi, functionName: 'voidWeekend', args: [BigInt(weekend.id)] }),
+                  )
+                }
+              >
+                Yes, void {weekend.symbol}
+              </button>
+              <button type="button" className="btn btn-quiet" disabled={tx.busy} onClick={() => setConfirmVoid(false)}>
+                Keep it open
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn btn-quiet" disabled={!write.ready || tx.busy || !deployment} onClick={() => setConfirmVoid(true)}>
+              Void this weekend
+            </button>
+          )}
+        </div>
       ) : null}
       <div className="mt-2 space-y-1">
         <WalletNotice />

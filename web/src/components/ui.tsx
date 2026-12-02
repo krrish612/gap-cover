@@ -17,7 +17,7 @@ export function OddsBadge({ bps }: { bps: number }) {
 }
 
 export function Countdown({ closeTime, now }: { closeTime: bigint; now: number }) {
-  if (now === 0) return <span className="text-muted">...</span>;
+  if (now === 0) return <span className="text-muted">…</span>;
   return <span>{formatCountdown(Number(closeTime) - now)}</span>;
 }
 
@@ -38,10 +38,10 @@ export function TxStatus({ state }: { state: TxState }) {
   let tone = 'text-muted';
   switch (state.status) {
     case 'wallet':
-      text = `${state.label}: confirm in your wallet...`;
+      text = `${state.label}: confirm in your wallet…`;
       break;
     case 'pending':
-      text = `${state.label}: waiting for the chain...`;
+      text = `${state.label}: waiting for the chain…`;
       break;
     case 'done':
       text = `${state.label}: done.`;
@@ -56,7 +56,7 @@ export function TxStatus({ state }: { state: TxState }) {
   }
   const hash = state.status === 'pending' || state.status === 'done' ? state.hash : null;
   return (
-    <p role={state.status === 'error' ? 'alert' : 'status'} aria-live="polite" className={`text-sm font-semibold ${tone}`}>
+    <p role={state.status === 'error' ? 'alert' : 'status'} aria-live="polite" className={`break-words text-sm font-semibold ${tone}`}>
       {text}{' '}
       {hash && explorer ? (
         <a className="underline" href={`${explorer}/tx/${hash}`} target="_blank" rel="noreferrer">
@@ -68,5 +68,5 @@ export function TxStatus({ state }: { state: TxState }) {
 }
 
 export function shortAddress(address: string): string {
-  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+  return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }

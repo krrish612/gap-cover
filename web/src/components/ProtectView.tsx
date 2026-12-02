@@ -63,7 +63,7 @@ function Body() {
     }
   }
 
-  if (gap.isLoading) return <p role="status">Loading markets...</p>;
+  if (gap.isLoading) return <p role="status">Loading markets…</p>;
 
   return (
     <div className="grid gap-5 md:grid-cols-2">
@@ -79,6 +79,8 @@ function Body() {
             </label>
             <select
               id="asset"
+              name="asset"
+              autoComplete="off"
               className="field"
               value={weekend?.assetId ?? ''}
               onChange={(e) => setAssetChoice(Number(e.target.value))}
@@ -96,19 +98,19 @@ function Body() {
             <label htmlFor="loan" className="label">
               Loan size (pUSDG)
             </label>
-            <input id="loan" className="field" inputMode="decimal" value={loanText} onChange={(e) => setLoanText(e.target.value)} aria-invalid={loan === null} />
+            <input id="loan" name="loan" autoComplete="off" spellCheck={false} className="field" inputMode="decimal" value={loanText} onChange={(e) => setLoanText(e.target.value)} aria-invalid={loan === null} />
           </div>
           <div>
             <label htmlFor="collateral" className="label">
               Collateral value (pUSDG)
             </label>
-            <input id="collateral" className="field" inputMode="decimal" value={collateralText} onChange={(e) => setCollateralText(e.target.value)} aria-invalid={collateral === null} />
+            <input id="collateral" name="collateral" autoComplete="off" spellCheck={false} className="field" inputMode="decimal" value={collateralText} onChange={(e) => setCollateralText(e.target.value)} aria-invalid={collateral === null} />
           </div>
           <div>
             <label htmlFor="limit" className="label">
               Liquidation limit (% of collateral value)
             </label>
-            <input id="limit" className="field" inputMode="decimal" value={limitText} onChange={(e) => setLimitText(e.target.value)} aria-invalid={limit === 0} aria-describedby="limit-hint" />
+            <input id="limit" name="limit" autoComplete="off" spellCheck={false} className="field" inputMode="decimal" value={limitText} onChange={(e) => setLimitText(e.target.value)} aria-invalid={limit === 0} aria-describedby="limit-hint" />
             <p id="limit-hint" className="hint mt-1">
               You are liquidated when the loan reaches this share of the collateral&apos;s value.
             </p>
@@ -201,7 +203,7 @@ function Body() {
               <label htmlFor="ref" className="label">
                 Loan reference
               </label>
-              <input id="ref" className="field" value={refText} onChange={(e) => setRefText(e.target.value)} placeholder="for example my-play-loan-1" />
+              <input id="ref" className="field" value={refText} onChange={(e) => setRefText(e.target.value)} placeholder="for example my-play-loan-1…" name="loan-reference" autoComplete="off" spellCheck={false} />
             </div>
             <button
               type="button"

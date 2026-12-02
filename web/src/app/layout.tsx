@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description: 'Practice markets on how far a stock opens from its Friday price. Play money, test network only.',
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#ffd166' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

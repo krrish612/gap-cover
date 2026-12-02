@@ -82,7 +82,7 @@ function Body() {
   const wallet = useWalletData(marketIds);
   const tokens = wallet.data?.tokens ?? new Map<bigint, bigint>();
 
-  if (gap.isLoading) return <p role="status">Loading weekends...</p>;
+  if (gap.isLoading) return <p role="status">Loading weekends…</p>;
   if (past.length === 0) return <p>No weekend has been settled or voided yet.</p>;
   return (
     <div className="space-y-4">

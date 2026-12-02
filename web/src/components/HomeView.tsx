@@ -67,7 +67,7 @@ function Body() {
   const { data, isLoading, error } = useGapData();
   const now = useChainNow();
 
-  if (isLoading) return <p role="status">Loading markets...</p>;
+  if (isLoading) return <p role="status">Loading markets…</p>;
   if (error || !data) return <p role="alert">The markets could not be read from the chain. Try again in a moment.</p>;
   if (data.assets.length === 0) return <p>No assets are listed yet.</p>;
 

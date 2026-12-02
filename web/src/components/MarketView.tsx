@@ -80,6 +80,9 @@ function OfferRow({ offer, marketId, side, tradable, allowance, me, tx }: OfferR
             </label>
             <input
               id={inputId}
+              name={inputId}
+              autoComplete="off"
+              spellCheck={false}
               className="field"
               inputMode="numeric"
               value={text}
@@ -159,7 +162,7 @@ function Body({ marketId }: { marketId: number }) {
   const [offerAmount, setOfferAmount] = useState('10');
   const [offerPrice, setOfferPrice] = useState('0.12');
 
-  if (gap.isLoading) return <p role="status">Loading market...</p>;
+  if (gap.isLoading) return <p role="status">Loading market…</p>;
   let weekend: WeekendInfo | undefined;
   let strikeBps = 0;
   let oddsBps = 0;
@@ -306,6 +309,9 @@ function Body({ marketId }: { marketId: number }) {
             </label>
             <input
               id="set-amount"
+              name="set-amount"
+              autoComplete="off"
+              spellCheck={false}
               className="field"
               inputMode="numeric"
               value={setText}
@@ -359,7 +365,7 @@ function Body({ marketId }: { marketId: number }) {
             <label htmlFor="sell-side" className="label">
               Token
             </label>
-            <select id="sell-side" className="field" value={side} onChange={(e) => setSide(e.target.value === 'NO' ? 'NO' : 'YES')}>
+            <select id="sell-side" name="sell-side" autoComplete="off" className="field" value={side} onChange={(e) => setSide(e.target.value === 'NO' ? 'NO' : 'YES')}>
               <option value="YES">YES (you hold {formatTokens(yesBal)})</option>
               <option value="NO">NO (you hold {formatTokens(noBal)})</option>
             </select>
@@ -370,6 +376,9 @@ function Body({ marketId }: { marketId: number }) {
             </label>
             <input
               id="sell-amount"
+              name="sell-amount"
+              autoComplete="off"
+              spellCheck={false}
               className="field"
               inputMode="numeric"
               value={offerAmount}
@@ -383,6 +392,9 @@ function Body({ marketId }: { marketId: number }) {
             </label>
             <input
               id="sell-price"
+              name="sell-price"
+              autoComplete="off"
+              spellCheck={false}
               className="field"
               inputMode="decimal"
               value={offerPrice}

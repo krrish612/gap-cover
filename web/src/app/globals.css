@@ -20,6 +20,13 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: rgba(23, 58, 94, 0.15);
+  }
+  a,
+  button,
+  input,
+  select {
+    touch-action: manipulation;
   }
   body {
     background: var(--bg);
