@@ -36,8 +36,9 @@ On a fresh clone run `npm ci --prefix keeper` and `npm ci --prefix data` first.
   market and a YES balance.
 - Accepted and pending audit findings live in `test/GapMarket.audit.t.sol`
   (`GapMarketOpenFindings`); run them with `SHOW_OPEN_FINDINGS=true`. O-01 (weekend feed
-  updates) is measured (spec 4.3: none on the 24/5 feeds in 23 weekends) and still pending
-  the owner's decision.
+  updates) is measured (spec 4.3: none on the 24/5 feeds in 23 weekends) and accepted as a
+  v0 limit: only ever add 24/5 feeds (a 24/7 feed published mid-weekend in 4 of 4
+  weekends). Contract hardening is a required v1, pre-mainnet change.
 - Collateral invariant, exact equality unless pUSDG is sent straight to the contract:
   `balance == open YES * UNIT + settled unredeemed winners * UNIT + voided unredeemed (YES + NO) * UNIT / 2`
 - Never commit a private key. Keys come from environment variables and are never printed.

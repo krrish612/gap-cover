@@ -12,8 +12,8 @@ Weekend gap cover markets for tokenized stocks. The full specification is in
 Mock contracts and `GapMarket` are written, with unit, fuzz, invariant and scenario
 tests (`forge test -vv`, `forge coverage`). An internal security review is in
 `test/GapMarket.audit.t.sol`; it is not an independent audit. Some limits are accepted
-and the finding about weekend feed updates (O-01) has been measured and awaits a decision
-(spec section 4.3). Deploy and simulation scripts and the keeper are written and tested
+and the finding about weekend feed updates (O-01) has been measured and accepted as a v0 limit
+(spec section 4.3): use 24/5 feeds only, and harden the contract before any mainnet use. Deploy and simulation scripts and the keeper are written and tested
 locally; nothing has been deployed to a live network. The gap measurement script has been
 run on real mainnet feeds, read-only. The web app is not done yet.
 
@@ -150,5 +150,8 @@ Read these with care:
   No testnet registry file was found. Check addresses again before relying on them.
 - The feeds publish on a 0.5% move or every 24 hours, so "Friday's price" can be hours old
   (the oldest was Friday 07:25 New York time) and trading then closes that much earlier.
-- Use the 24/5 feeds, never the "(24/7)" ones.
+- Use the 24/5 feeds, never the "(24/7)" ones: the 24/7 NVDA feed published during all 4
+  weekends measured, which would settle markets early. `GapMarket` accepts any feed, so this is
+  a rule for whoever calls `addAsset`. Hardening the contract (O-01) is required before any
+  mainnet use.
 - The public RPC is rate-limited; raise `--delay-ms` or lower `--batch` if requests fail.

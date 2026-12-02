@@ -186,6 +186,8 @@ Measured on 2026-12-01 with the data script (section 5.2) on the 24/5 Chainlink 
 - Use only the 24/5 feeds. Chainlink's 24/7 NVDA feed on the same chain published during all 4 weekends measured.
 - All three feeds changed price scale once, on 23 June 2026. The contract trusts whatever scale a round has.
 
+**Decision (owner, 2 December 2026): O-01 is accepted as a documented v0 limit.** The contract is not changed. `GapMarket` must only be given **24/5 feeds**, never 24/7 feeds. Add a feed with `addAsset` only after the data script has shown no update while closed. **Before any mainnet use (v1), the contract must be hardened** so that a settlement price from a closed-market update, or on a different price scale, is rejected, and the data script must be rerun on the feed in use.
+
 #### Read functions (the tokenized parameter)
 
 | Function | Returns |
