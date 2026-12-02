@@ -12,14 +12,16 @@ forge test -vv
 forge coverage
 npm --prefix keeper run check   # tsc, eslint (no warnings), vitest; needs forge build first
 npm --prefix data run check     # the same for the gap script
+npm --prefix web run check      # tsc, next lint (no warnings), vitest; needs forge build first
+npm --prefix web run build      # production build; must print no warnings
 ```
 
 gstack's check runner (`/build-check`, called `/verify` before gstack 1.105) reads this line:
 
-gstack:verify: forge build && forge lint && forge test && npm --prefix keeper run check && npm --prefix data run check
+gstack:verify: forge build && forge lint && forge test && npm --prefix keeper run check && npm --prefix data run check && npm --prefix web run check && npm --prefix web run build
 
 `forge build` and `forge lint` exit 0 when they only warn, so also read the output.
-On a fresh clone run `npm ci --prefix keeper` and `npm ci --prefix data` first.
+On a fresh clone run `npm ci --prefix keeper`, `npm ci --prefix data` and `npm ci --prefix web` first.
 
 ## Rules that must not regress
 
@@ -68,6 +70,18 @@ On a fresh clone run `npm ci --prefix keeper` and `npm ci --prefix data` first.
 - Extend the holiday list in `data/src/calendar.ts` before 2028.
 - `data/gaps-*.csv` are committed results; regenerate them, do not edit them.
 
+## Web app
+
+- Next.js stays on 14 (App Router). Pure logic is in `web/src/lib/` with tests; pages stay thin.
+- Every page shows the play-money banner. Never write copy that mentions real money.
+- Decimals: pUSDG 6, feed prices 8, outcome tokens 0. Odds show as "12% chance", and "no odds yet"
+  when `impliedOdds` is 0 (a fill under 10 pUSDG never sets odds).
+- A contract function or error the app uses goes in `web/src/config/abi.ts`; `config.test.ts`
+  compares it with `out/`.
+- `cancelOffer` is never disabled by time or status: makers must always be able to withdraw.
+- `web/src/config/deployments.json` is committed as the placeholder `{"chainId": 0}`. Never commit a
+  local anvil deployment; restore it with `git checkout`.
+
 ## Working conventions
 
 - Write a failing test before changing contract behaviour.
@@ -101,7 +115,7 @@ Applies to Prompts 6–10. Run one prompt at a time and stop at the end of each.
 
 - Do not upgrade Solidity 0.8.24 or OpenZeppelin 5.1.0.
 - Do not use `/gstack-ship` here: it opens pull requests, and this project pushes to `main`.
-- When `web/` gains tests, add them to the `gstack:verify:` line (keeper and data are in it).
+- `web/` checks are in the `gstack:verify:` line along with keeper and data.
 
 ## Git Commit & Push Cadence
 

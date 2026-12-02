@@ -15,7 +15,8 @@ tests (`forge test -vv`, `forge coverage`). An internal security review is in
 and the finding about weekend feed updates (O-01) has been measured and accepted as a v0 limit
 (spec section 4.3): use 24/5 feeds only, and harden the contract before any mainnet use. Deploy and simulation scripts and the keeper are written and tested
 locally; nothing has been deployed to a live network. The gap measurement script has been
-run on real mainnet feeds, read-only. The web app is not done yet.
+run on real mainnet feeds, read-only. The web app (`web/`) is written and has been tried against
+a local `anvil` node; it has not been tried on a live test network.
 
 ## Layout
 
@@ -51,6 +52,9 @@ npm ci --prefix keeper          # once
 npm --prefix keeper run check   # types, lint, tests; run `forge build` first
 npm ci --prefix data            # once
 npm --prefix data run check
+npm ci --prefix web             # once
+npm --prefix web run check      # types, lint, tests; run `forge build` first
+npm --prefix web run build
 ```
 
 ## Deploy to a test network
@@ -155,3 +159,33 @@ Read these with care:
   a rule for whoever calls `addAsset`. Hardening the contract (O-01) is required before any
   mainnet use.
 - The public RPC is rate-limited; raise `--delay-ms` or lower `--batch` if requests fail.
+
+## Run the web app
+
+```bash
+cd web
+npm ci
+npm run dev          # http://localhost:3000
+```
+
+| Page | What it does |
+|---|---|
+| `/` Markets | Each stock's open weekend, strikes and odds; play pUSDG faucet; **Settle** once trading has closed, with the days left before anyone can void |
+| `/market/[id]` | One strike: odds, YES and NO offers, your balances; make or return sets, post, buy and cancel offers (cancel works at any time) |
+| `/protect` | Loan, collateral and liquidation limit give the drop that liquidates you, the strike and contracts to buy, and a loan reference to link |
+| `/settled` | Past weekends: gap, which side paid, and **Redeem** |
+
+Setup notes:
+
+- The app reads `web/src/config/deployments.json`, which `Deploy.s.sol` writes on `--broadcast`.
+  The committed file is a placeholder (`{"chainId": 0}`) and the app then says "Not deployed yet".
+  The file is read when the app is built: after a deploy, restart `npm run dev` or run
+  `npm run build` again. Commit it only for the shared test deployment, never a local anvil one
+  (`git checkout web/src/config/deployments.json` puts the placeholder back).
+- Networks: Robinhood Chain Testnet (46630), Arbitrum Sepolia (421614) and a local anvil (31337,
+  `NEXT_PUBLIC_ANVIL_RPC` changes its address).
+- `NEXT_PUBLIC_WC_PROJECT_ID` is optional. Without it only browser wallets are offered.
+- Locally: start `anvil`, deploy, run `SimulateWeekend.s.sol --sig "friday()"`, then connect a wallet
+  on the anvil network. `cast rpc evm_increaseTime` and `evm_mine` move past the close.
+- The Settle button finds the first price after the close by reading the feed. If the feed has
+  not published, it says so; a weekend can be voided only as the contract allows (7 or 14 days).

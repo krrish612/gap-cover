@@ -84,6 +84,7 @@ function Body() {
               onChange={(e) => setAssetChoice(Number(e.target.value))}
               disabled={open.length === 0}
             >
+              {open.length === 0 ? <option value="">No weekend open</option> : null}
               {open.map((w) => (
                 <option key={w.assetId} value={w.assetId}>
                   {w.symbol}
@@ -144,7 +145,7 @@ function Body() {
             ) : (
               <>
                 <p>
-                  Buy YES in <strong>{strikeLabel(strike)}</strong> ({formatOdds(market?.oddsBps ?? 0)}). It pays whenever
+                  Buy YES in the <strong>&ldquo;{strikeLabel(strike)}&rdquo;</strong> market ({formatOdds(market?.oddsBps ?? 0)}). It pays whenever
                   the weekend gap is {strikeShort(strike)} or worse, which includes the fall that liquidates you.
                 </p>
                 <p>

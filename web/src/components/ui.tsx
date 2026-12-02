@@ -56,7 +56,7 @@ export function TxStatus({ state }: { state: TxState }) {
   }
   const hash = state.status === 'pending' || state.status === 'done' ? state.hash : null;
   return (
-    <p role={state.status === 'error' ? 'alert' : 'status'} aria-live="polite" className={`min-h-[1.5rem] text-sm font-semibold ${tone}`}>
+    <p role={state.status === 'error' ? 'alert' : 'status'} aria-live="polite" className={`text-sm font-semibold ${tone}`}>
       {text}{' '}
       {hash && explorer ? (
         <a className="underline" href={`${explorer}/tx/${hash}`} target="_blank" rel="noreferrer">

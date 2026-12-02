@@ -15,7 +15,7 @@ export function Header() {
   return (
     <header className="border-b border-line bg-surface">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-        <Link href="/" className="font-[family-name:var(--font-display)] text-xl font-bold text-brand">
+        <Link href="/" className="inline-flex min-h-[44px] items-center font-[family-name:var(--font-display)] text-xl font-bold text-brand">
           Gap Cover
         </Link>
         <nav aria-label="Main" className="order-3 flex w-full gap-1 overflow-x-auto sm:order-none sm:w-auto">
@@ -36,7 +36,7 @@ export function Header() {
           })}
         </nav>
         <div className="ml-auto">
-          <ConnectButton showBalance={false} chainStatus="icon" accountStatus={{ smallScreen: 'avatar', largeScreen: 'full' }} />
+          <ConnectButton showBalance={false} chainStatus={{ smallScreen: 'none', largeScreen: 'name' }} accountStatus={{ smallScreen: 'avatar', largeScreen: 'full' }} />
         </div>
       </div>
     </header>
