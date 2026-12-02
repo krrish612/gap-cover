@@ -78,22 +78,33 @@ afterAll(() => {
   rmSync(out, { recursive: true, force: true });
 });
 
-function gaps(...extra: string[]): Promise<{ status: number | null; output: string }> {
+// The program takes about 5 s. Its request retries back off for up to 31 s each (1 s doubling to
+// 16 s, six attempts), so on a loaded machine one transient failure alone can pass a minute.
+// A flat 60 s limit killed it once during a full parallel check; the child is only stopped well
+// past any retry sequence, and the test limit sits above that.
+const PROGRAM_LIMIT_MS = 150_000;
+
+function gaps(...extra: string[]): Promise<{ status: number; output: string }> {
   const entry = join(import.meta.dirname, '..', 'src', 'main.ts');
   const feed = '0x379EC4f7C378F34a1B47E4F3cbeBCbAC3E8E9F15';
   const argv = [entry, '--feed', feed, '--rpc', url, '--symbol', 'TEST', '--out', out, ...extra];
-  return new Promise((done) => {
-    const child = spawn(process.execPath, argv, { timeout: 60_000 });
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, argv, { timeout: PROGRAM_LIMIT_MS });
     let output = '';
     child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
     child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
-    child.on('close', (status) => {
-      done({ status, output });
+    child.on('close', (status, signal) => {
+      // A null status means the program was stopped: say what it had printed, not just "null".
+      if (status === null) {
+        fail(new Error(`stopped by ${signal ?? 'no signal'} after ${PROGRAM_LIMIT_MS} ms; output so far:\n${output}`));
+      } else {
+        done({ status, output });
+      }
     });
   });
 }
 
-describe('gaps program', { timeout: 90_000 }, () => {
+describe('gaps program', { timeout: PROGRAM_LIMIT_MS + 30_000 }, () => {
   it('reads both phases, writes the CSV and gives the O-01 verdict', async () => {
     const { status, output } = await gaps('--batch=4', '--delay-ms=0');
     expect(status).toBe(0);
