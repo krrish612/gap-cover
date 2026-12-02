@@ -11,6 +11,7 @@ import { formatPrice } from '@/lib/format';
 import { findSettleRound, type RoundReader } from '@/lib/settle-round';
 import { voidWindow } from '@/lib/time';
 import { WalletNotice } from './DeploymentGate';
+import { IconClock } from './icons';
 import { TxStatus } from './ui';
 
 /** For an open weekend past its close: settle it, or see how long until it can be voided. */
@@ -55,16 +56,19 @@ export function SettleAction({ weekend }: { weekend: WeekendInfo }) {
   const result = found.data;
 
   return (
-    <div className="mt-3 rounded-lg border border-line bg-bg p-3" aria-label={`Settle ${weekend.symbol}`}>
-      <p className="font-semibold">Trading has closed. This weekend can be settled.</p>
+    <div className="mt-4 rounded-xl border border-warn/30 bg-warn/10 p-3.5" aria-label={`Settle ${weekend.symbol}`}>
+      <p className="flex items-center gap-2 text-sm font-semibold text-warn">
+        <IconClock size={15} />
+        Trading has closed. This weekend can be settled.
+      </p>
       {result?.kind === 'found' ? (
         <>
-          <p className="hint mt-1">
-            The first price after the close is {formatPrice(result.answer)}. Anyone can settle with it.
+          <p className="hint mt-1.5">
+            The first price after the close is <span className="num text-ink">{formatPrice(result.answer)}</span>. Anyone can settle with it.
           </p>
           <button
             type="button"
-            className="btn mt-3"
+            className="btn btn-block mt-3"
             disabled={!write.ready || tx.busy || !deployment}
             onClick={() =>
               deployment &&
@@ -82,7 +86,7 @@ export function SettleAction({ weekend }: { weekend: WeekendInfo }) {
           </button>
         </>
       ) : (
-        <p className="hint mt-1">{result?.reason ?? 'Looking for the first price after the close…'}</p>
+        <p className="hint mt-1.5">{result?.reason ?? 'Looking for the first price after the close…'}</p>
       )}
       <p className="hint mt-2">
         {window.daysToQuietVoid > 0
@@ -91,13 +95,13 @@ export function SettleAction({ weekend }: { weekend: WeekendInfo }) {
         A voided weekend pays half for every token.
       </p>
       {window.daysToQuietVoid === 0 && result?.kind !== 'found' ? (
-        <div className="mt-2 flex flex-wrap items-center gap-3">
+        <div className="mt-3 flex flex-wrap items-center gap-3">
           {confirmVoid ? (
             <>
-              <p className="w-full font-semibold">Void it? This cannot be undone. Every token will pay 0.50 pUSDG.</p>
+              <p className="w-full text-sm font-semibold">Void it? This cannot be undone. Every token will pay 0.50 pUSDG.</p>
               <button
                 type="button"
-                className="btn"
+                className="btn btn-no"
                 disabled={!write.ready || tx.busy || !deployment}
                 onClick={() =>
                   deployment &&
@@ -119,7 +123,7 @@ export function SettleAction({ weekend }: { weekend: WeekendInfo }) {
           )}
         </div>
       ) : null}
-      <div className="mt-2 space-y-1">
+      <div className="mt-2 space-y-2">
         <WalletNotice />
         <TxStatus state={tx.state} />
       </div>

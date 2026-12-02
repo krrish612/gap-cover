@@ -1,23 +1,123 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { isHex, keccak256, toBytes, type Hex } from 'viem';
 import { Status, gapMarketAbi } from '@/config/abi';
 import { useChainNow, useDeployment, useWriteState } from '@/hooks/useDeployment';
 import { useGapData, useOffers } from '@/hooks/useGapData';
 import { useTx } from '@/hooks/useTx';
 import { useWalletData } from '@/hooks/useWallet';
-import { formatOdds, formatPusdg, formatTokens, oddsFromPrice, parsePusdg, strikeLabel, strikeShort } from '@/lib/format';
+import { UNIT, formatOdds, formatPusdg, formatTokens, oddsFromPrice, parsePusdg, strikeLabel, strikeShort } from '@/lib/format';
 import { planFills } from '@/lib/plan-fills';
 import { chooseStrike, contractsFor, liquidationDrop } from '@/lib/protect';
 import { DeploymentGate, WalletNotice } from './DeploymentGate';
+import { IconCheck } from './icons';
 import { PayButton } from './PayButton';
-import { TxStatus } from './ui';
+import { CardSkeletons, EmptyState, PageHeader, TxStatus } from './ui';
 
 function loanReference(text: string): Hex | null {
   const clean = text.trim();
   if (!clean) return null;
   return isHex(clean) && clean.length === 66 ? clean : keccak256(toBytes(clean));
+}
+
+/** A whole-pUSDG amount as plain input text: "6000", or "6000.5". */
+function plain(units: number): string {
+  return (units / Number(UNIT)).toFixed(2).replace(/\.?0+$/, '');
+}
+
+function Chips({ label, items, onPick }: { label: string; items: { text: string; value: string }[]; onPick: (value: string) => void }) {
+  return (
+    <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={label}>
+      {items.map((item) => (
+        <button key={item.text} type="button" className="pill hit-slop min-h-[32px] px-3 hover:bg-line" onClick={() => onPick(item.value)}>
+          {item.text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Field({
+  id,
+  label,
+  unit,
+  value,
+  onChange,
+  invalid,
+  hint,
+  children,
+}: {
+  id: string;
+  label: string;
+  unit: string;
+  value: string;
+  onChange: (value: string) => void;
+  invalid: boolean;
+  hint?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="label">
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          name={id}
+          autoComplete="off"
+          spellCheck={false}
+          className="field num pr-16"
+          inputMode="decimal"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={invalid}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+        />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted">{unit}</span>
+      </div>
+      {hint ? (
+        <p id={`${id}-hint`} className="hint mt-1.5">
+          {hint}
+        </p>
+      ) : null}
+      {children}
+    </div>
+  );
+}
+
+/** Where a fall liquidates the loan, against the strikes that could cover it. */
+function Gauge({ dropBps, strikes, chosen }: { dropBps: number; strikes: readonly number[]; chosen: number | null }) {
+  const downs = strikes.filter((s) => s < 0);
+  const max = Math.max(dropBps, ...downs.map((s) => -s), 500) * 1.2;
+  const at = (bps: number) => `${Math.min(100, (bps / max) * 100)}%`;
+  return (
+    <div
+      role="img"
+      aria-label={`Liquidated by a ${dropBps / 100}% fall.${chosen !== null ? ` Recommended strike ${strikeShort(chosen)}.` : ''}`}
+      className="relative mt-3 h-[86px] select-none"
+    >
+      <div className="absolute left-0 right-0 top-9 h-2 rounded-full bg-elevated" />
+      <div className="absolute left-0 top-9 h-2 rounded-l-full bg-yes/40" style={{ width: at(dropBps) }} />
+      <div className="absolute right-0 top-9 h-2 rounded-r-full bg-no/40" style={{ left: at(dropBps) }} />
+      <span className="absolute left-0 top-0 text-[11px] text-muted">Friday 0%</span>
+      {downs.map((s) => (
+        <div key={s} className="absolute top-7" style={{ left: at(-s) }}>
+          <div className={`-translate-x-1/2 ${s === chosen ? 'h-6 w-0.5 bg-brand' : 'h-6 w-px bg-line-strong'}`} />
+          <span className={`num absolute left-0 top-[34px] -translate-x-1/2 text-[11px] ${s === chosen ? 'font-semibold text-brand' : 'text-muted'}`}>
+            {strikeShort(s)}
+          </span>
+        </div>
+      ))}
+      <div className="absolute top-0" style={{ left: at(dropBps) }}>
+        <span className="num absolute left-0 top-0 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold text-no">
+          Liquidated {strikeShort(-dropBps)}
+        </span>
+        <div className="absolute left-0 top-5 h-[40px] w-0.5 -translate-x-1/2 bg-no" />
+      </div>
+    </div>
+  );
 }
 
 function Body() {
@@ -39,6 +139,7 @@ function Body() {
   const collateral = parsePusdg(collateralText);
   const limit = /^\d+(\.\d{1,2})?$/.test(limitText.trim()) ? Math.round(Number(limitText) * 100) : 0;
   const liquidation = loan !== null && collateral !== null ? liquidationDrop(loan, collateral, limit) : null;
+  const ltv = loan !== null && collateral !== null && collateral > 0n ? Number((loan * 10_000n) / collateral) / 100 : null;
 
   const strikes = weekend?.markets.map((m) => m.strikeBps) ?? [];
   const strike = liquidation?.kind === 'ok' ? chooseStrike(liquidation.dropBps, strikes) : null;
@@ -52,6 +153,7 @@ function Body() {
   const plan = planFills((offers.data ?? []).filter((o) => o.tokenId === yesId), contracts, write.address);
   const reference = loanReference(refText);
   const allowance = wallet.data?.allowance;
+  const covered = contracts > 0n && yesBal >= contracts;
 
   async function buy() {
     if (!deployment) return;
@@ -63,190 +165,260 @@ function Body() {
     }
   }
 
-  if (gap.isLoading) return <p role="status">Loading markets…</p>;
+  if (gap.isLoading) return <CardSkeletons count={2} label="Loading markets" />;
+
+  const collateralUnits = collateral !== null ? Number(collateral) : 0;
 
   return (
-    <div className="grid gap-5 md:grid-cols-2">
-      <section className="card p-4 sm:p-5" aria-labelledby="calc">
-        <h2 id="calc" className="text-xl font-bold">
-          Your loan
-        </h2>
-        <p className="hint mt-1">Amounts are in play pUSDG. This is a practice calculator.</p>
-        <div className="mt-3 space-y-3">
-          <div>
-            <label htmlFor="asset" className="label">
-              Collateral stock
-            </label>
-            <select
-              id="asset"
-              name="asset"
-              autoComplete="off"
-              className="field"
-              value={weekend?.assetId ?? ''}
-              onChange={(e) => setAssetChoice(Number(e.target.value))}
-              disabled={open.length === 0}
-            >
-              {open.length === 0 ? <option value="">No weekend open</option> : null}
-              {open.map((w) => (
-                <option key={w.assetId} value={w.assetId}>
-                  {w.symbol}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="loan" className="label">
-              Loan size (pUSDG)
-            </label>
-            <input id="loan" name="loan" autoComplete="off" spellCheck={false} className="field" inputMode="decimal" value={loanText} onChange={(e) => setLoanText(e.target.value)} aria-invalid={loan === null} />
-          </div>
-          <div>
-            <label htmlFor="collateral" className="label">
-              Collateral value (pUSDG)
-            </label>
-            <input id="collateral" name="collateral" autoComplete="off" spellCheck={false} className="field" inputMode="decimal" value={collateralText} onChange={(e) => setCollateralText(e.target.value)} aria-invalid={collateral === null} />
-          </div>
-          <div>
-            <label htmlFor="limit" className="label">
-              Liquidation limit (% of collateral value)
-            </label>
-            <input id="limit" name="limit" autoComplete="off" spellCheck={false} className="field" inputMode="decimal" value={limitText} onChange={(e) => setLimitText(e.target.value)} aria-invalid={limit === 0} aria-describedby="limit-hint" />
-            <p id="limit-hint" className="hint mt-1">
-              You are liquidated when the loan reaches this share of the collateral&apos;s value.
-            </p>
-          </div>
+    <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
+      <section className="card space-y-5 p-4 sm:p-5 lg:sticky lg:top-24" aria-labelledby="calc">
+        <div>
+          <h2 id="calc" className="text-lg font-semibold">
+            Your loan
+          </h2>
+          <p className="hint mt-1">Amounts are in play pUSDG. This is a practice calculator.</p>
         </div>
+
+        <div>
+          <p id="asset-label" className="label">
+            Collateral stock
+          </p>
+          {open.length === 0 ? (
+            <p className="hint">No weekend is open.</p>
+          ) : (
+            <div role="radiogroup" aria-labelledby="asset-label" className="flex flex-wrap gap-2">
+              {open.map((w) => {
+                const on = w.assetId === weekend?.assetId;
+                return (
+                  <button
+                    key={w.assetId}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold transition-colors duration-150 ${
+                      on ? 'border-brand bg-brand/15 text-ink' : 'border-line-strong text-muted hover:text-ink'
+                    }`}
+                    onClick={() => setAssetChoice(w.assetId)}
+                  >
+                    {w.symbol}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <Field id="collateral" label="Collateral value" unit="pUSDG" value={collateralText} onChange={setCollateralText} invalid={collateral === null}>
+          <Chips
+            label="Collateral presets"
+            items={[5_000, 10_000, 25_000].map((n) => ({ text: n.toLocaleString('en-US'), value: String(n) }))}
+            onPick={setCollateralText}
+          />
+        </Field>
+
+        <Field
+          id="loan"
+          label="Loan size"
+          unit="pUSDG"
+          value={loanText}
+          onChange={setLoanText}
+          invalid={loan === null}
+          hint={ltv !== null ? `Loan to value ${ltv.toFixed(1)}%.` : undefined}
+        >
+          <Chips
+            label="Loan presets, as a share of collateral"
+            items={[40, 60, 75].map((p) => ({ text: `${p}% of collateral`, value: plain((collateralUnits * p) / 100) }))}
+            onPick={setLoanText}
+          />
+        </Field>
+
+        <Field
+          id="limit"
+          label="Liquidation limit"
+          unit="% of value"
+          value={limitText}
+          onChange={setLimitText}
+          invalid={limit === 0}
+          hint="You are liquidated when the loan reaches this share of the collateral's value."
+        >
+          <Chips label="Limit presets" items={['70', '80', '90'].map((v) => ({ text: `${v}%`, value: v }))} onPick={setLimitText} />
+        </Field>
       </section>
 
-      <section className="card p-4 sm:p-5" aria-labelledby="answer" aria-live="polite">
-        <h2 id="answer" className="text-xl font-bold">
+      <section className="card min-w-0 p-4 sm:p-5" aria-labelledby="answer" aria-live="polite">
+        <h2 id="answer" className="text-lg font-semibold">
           What would cover you
         </h2>
         {open.length === 0 ? (
-          <p className="mt-2">No weekend is open for trading right now. Come back after the next Friday close.</p>
+          <div className="mt-3">
+            <EmptyState title="No weekend is open">Cover can only be bought while a weekend is open. Come back after the next Friday close.</EmptyState>
+          </div>
         ) : liquidation === null ? (
-          <p className="mt-2">Enter a loan size and a collateral value, for example 6000 and 10000.</p>
+          <p className="hint mt-3">Enter a loan size and a collateral value, for example 6000 and 10000.</p>
         ) : liquidation.kind === 'invalid' ? (
-          <p className="mt-2">{liquidation.reason}</p>
+          <p className="mt-3 text-no">{liquidation.reason}</p>
         ) : liquidation.kind === 'already' ? (
-          <p className="mt-2">
-            Your loan is already at or above the liquidation limit, so no weekend cover can keep it safe. Repay some of it
-            or add collateral first.
-          </p>
+          <div className="tx-banner mt-3" data-tone="no" role="alert">
+            Your loan is already at or above the liquidation limit, so no weekend cover can keep it safe. Repay some of it or add collateral first.
+          </div>
         ) : (
-          <div className="mt-2 space-y-3">
+          <div className="mt-3 space-y-5">
             <p>
-              A fall of <strong>{(liquidation.dropBps / 100).toFixed(2)}%</strong> in {weekend?.symbol} liquidates you.
+              A fall of <strong className="num text-no">{(liquidation.dropBps / 100).toFixed(2)}%</strong> in {weekend?.symbol} liquidates you.
             </p>
+            <Gauge dropBps={liquidation.dropBps} strikes={strikes} chosen={strike} />
+
             {strike === null ? (
-              <p>
+              <p className="tx-banner" data-tone="no">
                 No strike this weekend is that close: the smallest drop covered is{' '}
-                {strikes.filter((s) => s < 0).length ? strikeShort(Math.max(...strikes.filter((s) => s < 0))) : 'none'}. Cover
-                would pay only on a bigger fall than the one that liquidates you.
+                {strikes.filter((s) => s < 0).length ? strikeShort(Math.max(...strikes.filter((s) => s < 0))) : 'none'}. Cover would pay only on a
+                bigger fall than the one that liquidates you.
               </p>
             ) : (
               <>
-                <p>
-                  Buy YES in the <strong>&ldquo;{strikeLabel(strike)}&rdquo;</strong> market ({formatOdds(market?.oddsBps ?? 0)}). It pays whenever
-                  the weekend gap is {strikeShort(strike)} or worse, which includes the fall that liquidates you.
+                <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[
+                    ['Exact drop', `${(liquidation.dropBps / 100).toFixed(2)}%`],
+                    ['Recommended strike', strikeShort(strike)],
+                    ['Contracts', formatTokens(contracts)],
+                    ['Pays if it wins', `${formatPusdg(contracts * UNIT)}`],
+                  ].map(([label, value], i) => (
+                    <div key={label} className="well p-3">
+                      <dt className="hint">{label}</dt>
+                      <dd className={`num mt-1 text-lg font-semibold ${i === 1 ? 'text-brand' : ''}`}>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="hint">
+                  Buy YES in the &ldquo;{strikeLabel(strike)}&rdquo; market ({formatOdds(market?.oddsBps ?? 0)}). It pays whenever the weekend gap is{' '}
+                  {strikeShort(strike)} or worse, which includes the fall that liquidates you.
                 </p>
-                <p>
-                  Contracts to buy: <strong>{formatTokens(contracts)}</strong>. Each pays 1 pUSDG if it wins, so a win pays
-                  about {formatPusdg(contracts * 1_000_000n)} pUSDG, the collateral value lost at {strikeShort(strike)}.
-                </p>
+
                 <div>
-                  <h3 className="text-base font-bold">Available now</h3>
+                  <h3 className="text-sm font-semibold">Order book fill preview</h3>
                   {plan.fills.length === 0 ? (
-                    <p className="hint">No YES tokens are for sale in this market. Someone can post an offer from its market page.</p>
+                    <p className="hint mt-2">No YES tokens are for sale in this market. Someone can post an offer from its market page.</p>
                   ) : (
                     <>
-                      <ul className="mt-1 list-disc pl-5">
-                        {plan.fills.map(({ offer, amount }) => (
-                          <li key={offer.id}>
-                            {formatTokens(amount)} at {formatPusdg(offer.price)} ({formatOdds(oddsFromPrice(offer.price))})
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="mt-1">
-                        {formatTokens(plan.bought)} of {formatTokens(contracts)} contracts for{' '}
-                        <strong>{formatPusdg(plan.cost)} pUSDG</strong>.
-                        {plan.bought < contracts ? ' That is all that is for sale.' : ''}
-                      </p>
+                      <div className="well mt-2 overflow-hidden">
+                        <div className="grid grid-cols-[1fr_1fr_1fr] gap-2 border-b border-line px-3 py-2 text-xs text-muted" aria-hidden="true">
+                          <span>Contracts</span>
+                          <span className="text-right">Price</span>
+                          <span className="text-right">Cost</span>
+                        </div>
+                        <ul>
+                          {plan.fills.map(({ offer, amount }) => (
+                            <li key={offer.id} className="grid min-h-[40px] grid-cols-[1fr_1fr_1fr] items-center gap-2 border-b border-line px-3 text-sm last:border-b-0">
+                              <span className="num">{formatTokens(amount)}</span>
+                              <span className="num text-right text-muted">
+                                {formatPusdg(offer.price)} ({Number(oddsFromPrice(offer.price)) / 100}%)
+                              </span>
+                              <span className="num text-right">{formatPusdg(amount * offer.price)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="mt-3 flex items-baseline justify-between gap-3 text-sm">
+                        <p>
+                          <span className="num font-semibold">{formatTokens(plan.bought)}</span> of <span className="num">{formatTokens(contracts)}</span> contracts
+                          {plan.bought < contracts ? <span className="text-muted"> (all that is for sale)</span> : null}
+                        </p>
+                        <p className="num font-semibold">{formatPusdg(plan.cost)} pUSDG</p>
+                      </div>
+                      <div className="bar mt-2 h-1.5" aria-hidden="true">
+                        <i className="bg-brand" style={{ transform: `scaleX(${contracts > 0n ? Number(plan.bought) / Number(contracts) : 0})` }} />
+                      </div>
                     </>
                   )}
                 </div>
-                <PayButton
-                  label={`Buy ${formatTokens(plan.bought)} contracts`}
-                  required={plan.cost}
-                  allowance={allowance}
-                  disabled={!write.ready || plan.bought === 0n}
-                  tx={tx}
-                  onAction={() => void buy()}
-                />
+
+                <ol className="space-y-4">
+                  <li className="well p-4">
+                    <div className="flex items-center gap-2">
+                      <span className={`grid h-6 w-6 place-items-center rounded-full border text-xs font-semibold ${covered ? 'border-yes/50 bg-yes/15 text-yes' : 'border-brand bg-brand/15'}`}>
+                        {covered ? <IconCheck size={13} /> : 1}
+                      </span>
+                      <h3 className="text-sm font-semibold">Buy cover</h3>
+                    </div>
+                    <div className="mt-3">
+                      <PayButton
+                        className="btn btn-block"
+                        label={`Buy cover: ${formatTokens(plan.bought)} contracts`}
+                        required={plan.cost}
+                        allowance={allowance}
+                        disabled={!write.ready || plan.bought === 0n}
+                        tx={tx}
+                        onAction={() => void buy()}
+                      />
+                    </div>
+                  </li>
+                  {market ? (
+                    <li className="well p-4" aria-labelledby="link">
+                      <div className="flex items-center gap-2">
+                        <span className="grid h-6 w-6 place-items-center rounded-full border border-line-strong text-xs font-semibold">2</span>
+                        <h3 id="link" className="text-sm font-semibold">
+                          Link to loan
+                        </h3>
+                      </div>
+                      <p className="hint mt-2">
+                        Write a name or number for your loan. It is recorded next to your cover as a public note; nothing else changes. You hold{' '}
+                        <span className="num">{formatTokens(yesBal)}</span> YES tokens in this market.
+                      </p>
+                      <label htmlFor="ref" className="label mt-3">
+                        Loan reference
+                      </label>
+                      <input
+                        id="ref"
+                        className="field"
+                        value={refText}
+                        onChange={(e) => setRefText(e.target.value)}
+                        placeholder="For example, my-play-loan-1…"
+                        name="loan-reference"
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-quiet btn-block mt-3"
+                        disabled={!write.ready || tx.busy || reference === null || yesBal === 0n || !deployment}
+                        onClick={() =>
+                          deployment &&
+                          reference &&
+                          tx.run('Link cover', (send) =>
+                            send({
+                              address: deployment.gapMarket,
+                              abi: gapMarketAbi,
+                              functionName: 'linkCover',
+                              args: [BigInt(market.marketId), reference],
+                            }),
+                          )
+                        }
+                      >
+                        Link cover
+                      </button>
+                      {yesBal === 0n ? <p className="hint mt-2">Buy some YES tokens first.</p> : null}
+                    </li>
+                  ) : null}
+                </ol>
               </>
             )}
+            <div className="space-y-2">
+              <WalletNotice />
+              <TxStatus state={tx.state} />
+            </div>
           </div>
         )}
       </section>
-
-      {market ? (
-        <section className="card p-4 sm:p-5 md:col-span-2" aria-labelledby="link">
-          <h2 id="link" className="text-xl font-bold">
-            Link cover to your loan
-          </h2>
-          <p className="hint mt-1">
-            Write a name or number for your loan. It is recorded next to your cover as a public note; nothing else changes.
-            You hold {formatTokens(yesBal)} YES tokens in this market.
-          </p>
-          <div className="mt-3 flex flex-wrap items-end gap-3">
-            <div className="w-full sm:w-80">
-              <label htmlFor="ref" className="label">
-                Loan reference
-              </label>
-              <input id="ref" className="field" value={refText} onChange={(e) => setRefText(e.target.value)} placeholder="for example my-play-loan-1…" name="loan-reference" autoComplete="off" spellCheck={false} />
-            </div>
-            <button
-              type="button"
-              className="btn"
-              disabled={!write.ready || tx.busy || reference === null || yesBal === 0n || !deployment}
-              onClick={() =>
-                deployment &&
-                reference &&
-                tx.run('Link cover', (send) =>
-                  send({
-                    address: deployment.gapMarket,
-                    abi: gapMarketAbi,
-                    functionName: 'linkCover',
-                    args: [BigInt(market.marketId), reference],
-                  }),
-                )
-              }
-            >
-              Link cover
-            </button>
-          </div>
-          {yesBal === 0n ? <p className="hint mt-2">Buy some YES tokens above first.</p> : null}
-        </section>
-      ) : null}
-
-      <div className="space-y-1 md:col-span-2">
-        <WalletNotice />
-        <TxStatus state={tx.state} />
-      </div>
     </div>
   );
 }
 
 export function ProtectView() {
   return (
-    <div className="space-y-5">
-      <section>
-        <h1 className="text-3xl font-bold">Protect my loan</h1>
-        <p className="mt-2 max-w-2xl text-muted">
-          Tell us about a loan backed by a stock. We work out how far it can fall over a weekend before you are
-          liquidated, and which cover fits.
-        </p>
-      </section>
+    <div className="space-y-6">
+      <PageHeader title="Protect my loan">
+        Tell us about a loan backed by a stock. We work out how far it can fall over a weekend before you are liquidated, and which cover fits.
+      </PageHeader>
       <DeploymentGate>
         <Body />
       </DeploymentGate>
