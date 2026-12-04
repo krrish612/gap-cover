@@ -11,12 +11,24 @@ Weekend gap cover markets for tokenized stocks. The full specification is in
 
 Mock contracts and `GapMarket` are written, with unit, fuzz, invariant and scenario
 tests (`forge test -vv`, `forge coverage`). An internal security review is in
-`test/GapMarket.audit.t.sol`; it is not an independent audit. Some limits are accepted
-and the finding about weekend feed updates (O-01) has been measured and accepted as a v0 limit
-(spec section 4.3): use 24/5 feeds only, and harden the contract before any mainnet use. Deploy and simulation scripts and the keeper are written and tested
-locally; nothing has been deployed to a live network. The gap measurement script has been
-run on real mainnet feeds, read-only. The web app (`web/`) is written and has been tried against
-a local `anvil` node; it has not been tried on a live test network.
+`test/GapMarket.audit.t.sol`; it is not an independent audit. Deploy and simulation scripts
+and the keeper are written and tested locally. The gap measurement script has been run on
+real mainnet feeds, read-only. The web app (`web/`) is written and has been driven end to
+end against a local `anvil` node.
+
+**Not done yet:** nothing has been deployed to a live test network, so there is no live
+deployment and no live weekend run. Both need two funded test wallets (see
+[Deploy to a test network](#deploy-to-a-test-network)).
+
+## O-01: use 24/5 feeds only
+
+Finding O-01 asks whether a feed can publish while the market is closed, which would let
+a weekend settle early. Measured on 23 weekends (26 June to 1 December 2026): the 24/5
+feeds for NVDA, AAPL and SPY published nothing during any weekend, so they are safe for v0.
+The "(24/7)" NVDA feed published during all 4 weekends measured, so **never list a 24/7 feed**.
+`GapMarket.addAsset` accepts any feed with 8 decimals, so this is a rule for whoever calls it.
+The contract must be hardened (for example by checking the feed's publishing schedule
+on-chain) before any mainnet use.
 
 ## Layout
 
@@ -32,10 +44,12 @@ a local `anvil` node; it has not been tried on a live test network.
 
 ## Requirements
 
-- [Foundry](https://getfoundry.sh/) (set up with v1.10.1). On Windows, use Git Bash.
+- [Foundry](https://getfoundry.sh/) (set up with v1.10.1). On Windows, use Git Bash; on macOS
+  and Linux, any shell. Install with `curl -L https://foundry.paradigm.xyz | bash`, then `foundryup`.
 - Solidity 0.8.24 (Foundry downloads it automatically)
-- Node.js 24 or newer, for the keeper and the data script
+- Node.js 24 or newer, for the keeper, the data script and the web app
 - OpenZeppelin Contracts v5.1.0 and forge-std v1.17.0
+- `curl`, `git`, and (optional) the `gh` CLI
 
 If `lib/` is missing, restore it:
 
@@ -48,6 +62,7 @@ forge install --no-git OpenZeppelin/openzeppelin-contracts@v5.1.0 foundry-rs/for
 ```bash
 forge build
 forge test
+forge coverage                  # line and branch coverage of the contracts
 npm ci --prefix keeper          # once
 npm --prefix keeper run check   # types, lint, tests; run `forge build` first
 npm ci --prefix data            # once
@@ -76,6 +91,13 @@ Chain Testnet) and 421614 (Arbitrum Sepolia). Run these in Git Bash.
    The broadcast writes `web/src/config/deployments.json`.
 4. Put the printed `GapMarket` address into `GAP_MARKET_ADDRESS` in `.env`.
 
+`.env.example` is set for Robinhood Chain Testnet (`CHAIN_ID=46630`,
+`RPC_URL=https://rpc.testnet.chain.robinhood.com`). To use the fallback, Arbitrum Sepolia, swap
+the two lines for the commented ones: `CHAIN_ID=421614` and
+`RPC_URL=https://sepolia-rollup.arbitrum.io/rpc`, and fund both wallets from an Arbitrum
+Sepolia faucet. The commands are the same. For a local run, start `anvil` and use
+`RPC_URL=http://127.0.0.1:8545`, `CHAIN_ID=31337`.
+
 ## Simulate a weekend
 
 A live chain cannot skip 40 hours, so Friday's price is dated in the past and the run has
@@ -94,6 +116,49 @@ every winning token. It is safe to run again after a failure.
 
 Locally, use `anvil`'s test accounts and skip the wait with
 `cast rpc evm_increaseTime 600` then `cast rpc evm_mine`.
+
+## How a weekend settles, and its limits
+
+1. **Open.** After Friday's close, the owner or keeper calls `openWeekend`. The feed's latest
+   price becomes Friday's reference price. Trading closes 40 hours after that price was
+   published (`minPause`), not at a clock time.
+2. **Trade.** Sets (1 YES + 1 NO for 1 pUSDG) are minted and returned, and offers are posted,
+   bought and cancelled, until the close. Cancelling works at any time.
+3. **Settle: the first round after the close.** Anyone can call `settle(weekendId, roundId)`.
+   The round must be the *first* one the feed published at or after the close: its own time is
+   at or after the close and the round before it is earlier. The caller cannot choose a
+   convenient price, and the keeper and the web app find the round by walking the feed. The
+   gap is `(settle price - Friday price) / Friday price` in basis points, rounded toward zero.
+   A "down" strike's YES wins if the gap is at or below it; an "up" strike's if at or above.
+4. **Chainlink phase-jump limit.** A feed's round IDs carry a phase in their high bits, and a
+   new phase's aggregator can hold older rounds. Only the phase of the reference round can
+   settle a weekend. If the feed moved to a new phase and the old phase published nothing
+   after the close, the weekend cannot be settled and can only be voided.
+5. **Void fallback.** If nothing settles it, anyone can call `voidWeekend`: after **7 days**
+   if the feed was quiet (nothing newer than the close, in the reference phase), and after
+   **14 days** regardless, without reading the feed so a broken feed cannot lock funds. A voided
+   weekend pays 0.50 pUSDG for every YES and every NO token.
+6. **Odds** are the price of the last YES fill worth at least `minOddsValue` = **10 pUSDG**, so
+   small trades cannot move the odds. Before one happens a market shows "No odds yet".
+7. **Fees.** 1% of each fill, fixed when the offer was posted, comes out of the seller's side;
+   the buyer pays only price times amount. The owner can set it up to 3%.
+
+Not covered: feeds must be 24/5 (see O-01 above); the contract was reviewed by its author's
+tooling, not independently audited; pUSDG is a free faucet token with no value.
+
+Known limits of the apps, accepted for v0:
+
+- The web Settle button looks up to 500 rounds after Friday's reference round. On a 24/5 feed
+  that is far more than a weekend holds. The keeper searches from both ends, so it can settle
+  cases the page reports as "no settling round within 500 rounds".
+- The web app reads the latest 300 offers and the latest 60 weekends. On a busy deployment older
+  ones drop out of the lists (cancel them with the contract directly).
+- The demo run (`SimulateWeekend.s.sol`) back-dates Friday's price so trading closes 10 minutes
+  after `friday()`; the real rule is 40 hours after the reference price.
+- Web dependency advisories: `web/` uses Next.js 14, as the spec requires, and `npm audit`
+  reports advisories that are fixed only in Next 15.5+. They concern self-hosted server features
+  (image optimizer, middleware, rewrites, Server Component DoS) that this client-side test app
+  does not use. Upgrade to a patched Next before hosting it publicly. `keeper/` and `data/` audit clean.
 
 ## Run the keeper
 
@@ -170,10 +235,14 @@ npm run dev          # http://localhost:3000
 
 | Page | What it does |
 |---|---|
-| `/` Markets | Each stock's open weekend, strikes and odds; play pUSDG faucet; **Settle** once trading has closed, with the days left before anyone can void |
-| `/market/[id]` | One strike: odds, YES and NO offers, your balances; make or return sets, post, buy and cancel offers (cancel works at any time) |
-| `/protect` | Loan, collateral and liquidation limit give the drop that liquidates you, the strike and contracts to buy, and a loan reference to link |
-| `/settled` | Past weekends: gap, which side paid, and **Redeem** |
+| `/` Markets | Each stock's open weekend with a strike ladder and a probability bar per strike; play pUSDG faucet; **Settle** once trading has closed, with the days left before anyone can void |
+| `/market/[id]` | One strike: odds, YES and NO order books with depth bars, and a Buy / Sell / Mint-Burn / My offers card showing the cost and fee split (cancel works at any time, with Undo) |
+| `/protect` | Loan, collateral and liquidation limit give the drop that liquidates you on a gauge, the strike and contracts to buy, a fill preview, then Buy cover and Link to loan |
+| `/settled` | Past weekends: gap badge, which side paid per strike, a banner to **Claim** everything redeemable, and per-token **Redeem** |
+
+The top bar shows your pUSDG balance with a one-tap faucet. Press `Ctrl K` (or `/`) for the
+command menu, and `G` then `M`, `P` or `S` to jump between pages. Every page carries the
+play-money notice, and phones get a bottom navigation bar.
 
 Setup notes:
 
