@@ -36,6 +36,13 @@
     -moz-osx-font-smoothing: grayscale;
     scrollbar-color: var(--line-strong) var(--bg);
     scroll-padding-block-start: 88px;
+    /* The landing hero is full-bleed (100vw); clip, so a scrollbar never adds a sideways scroll. */
+    overflow-x: clip;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
   }
   a,
   button,

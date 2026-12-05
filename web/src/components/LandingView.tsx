@@ -1,17 +1,29 @@
 'use client';
 
 import { ArrowRight } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useRef } from 'react';
 import { Status } from '@/config/abi';
 import { chainName } from '@/config/chains';
 import { useDeployment } from '@/hooks/useDeployment';
 import { useGapData } from '@/hooks/useGapData';
-import { GapCliff } from './GapCliff';
-import { MechanismBand } from './MechanismBand';
-import { ResearchBand } from './ResearchBand';
+import { gsap, useGSAP } from '@/lib/motion';
+import { AboutBand } from './AboutBand';
+import { CapabilitiesBand } from './CapabilitiesBand';
+import { FaqBand } from './FaqBand';
+
+const HERO_FALLBACK =
+  'radial-gradient(ellipse 60% 50% at 70% 45%, rgba(59,130,246,0.2), transparent 70%), radial-gradient(ellipse 40% 30% at 85% 70%, rgba(244,63,94,0.12), transparent 70%), #07090e';
+
+// Raw three, client only: no server render, no hydration to mismatch.
+const GapCinema3D = dynamic(() => import('./GapCinema3D'), {
+  ssr: false,
+  loading: () => <div className="absolute inset-0" style={{ background: HERO_FALLBACK }} aria-hidden="true" />,
+});
 
 /** The live chain, as one line: where the contracts are and how many weekends are open. */
-function ChainPill({ onDark }: { onDark?: boolean }) {
+function ChainPill() {
   const { chainId, deployment, deployedOn } = useDeployment();
   const { data } = useGapData();
   const open = data ? data.weekends.filter((w) => w.status === Status.Open).length : null;
@@ -21,11 +33,7 @@ function ChainPill({ onDark }: { onDark?: boolean }) {
       ? 'No deployment configured yet'
       : `Switch to ${chainName(deployedOn)} to trade`;
   return (
-    <p
-      className={`inline-flex min-h-[32px] items-center gap-2 rounded-sm px-3 text-[13px] font-semibold ${
-        onDark ? 'border border-line-strong bg-bg text-ink' : 'bg-elevated text-ink'
-      }`}
-    >
+    <p className="inline-flex min-h-[32px] items-center gap-2 rounded-sm border border-line-strong bg-bg/60 px-3 text-[13px] font-semibold text-ink">
       <span className={`h-1.5 w-1.5 rounded-full ${deployment ? 'bg-yes' : 'bg-muted'}`} aria-hidden="true" />
       <span className="num">{text}</span>
     </p>
@@ -33,55 +41,108 @@ function ChainPill({ onDark }: { onDark?: boolean }) {
 }
 
 export function LandingView() {
+  const hero = useRef<HTMLElement>(null);
+  const copy = useRef<HTMLDivElement>(null);
+
+  // One entrance per container: the copy rises as a short wave. The 3D scene runs its own opening shot.
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.from('[data-enter]', { autoAlpha: 0, y: 16, duration: 0.8, ease: 'power3.out', stagger: { each: 0.09, from: 'start' }, delay: 0.1 });
+      });
+      return () => mm.revert();
+    },
+    { scope: copy },
+  );
+
   return (
-    <div className="relative space-y-24 md:space-y-32">
-      {/* The one atmospheric light on the site: a faint cobalt spotlight behind the hero. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 -top-24 -z-10 h-[560px]"
-        style={{ background: 'radial-gradient(ellipse 70% 60% at 50% 0%, rgba(59,130,246,0.08), transparent 70%)' }}
-      />
-      <section aria-labelledby="hero-title" className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-14">
-        <div>
-          <h1 id="hero-title" className="text-[40px] leading-[1.04] sm:text-5xl md:text-[52px]">
-            Price the weekend gap before Monday opens.
-          </h1>
-          <p className="mt-6 max-w-[48ch] text-base text-muted sm:text-lg">
-            Tokenized stocks trade 24/5, so their oracle goes quiet from Friday&apos;s close to Sunday night while the news does not. Buy or sell
-            YES and NO cover on the size of that gap, settled from the first Chainlink round after the close, on an Arbitrum Orbit chain.
-          </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="/markets" className="btn px-6 sm:min-w-[160px]">
-              Start Now <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-            <Link href="/protect" className="btn btn-quiet px-6">
-              Protect a Loan
-            </Link>
-          </div>
-        </div>
-        <GapCliff />
-      </section>
+    <div className="relative">
+      {/* Full-bleed hero: breaks out of the page column and up under the header, so there is no dead band above it. */}
+      <section
+        ref={hero}
+        aria-labelledby="hero-title"
+        className="relative -mt-8 ml-[calc(50%-50vw)] min-h-[calc(100vh-96px)] w-screen overflow-hidden bg-[#07090e] md:-mt-12"
+      >
+        <GapCinema3D heroRef={hero} />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[5] hidden lg:block"
+          style={{ background: 'linear-gradient(90deg, #07090e 0%, rgba(7,9,14,0.92) 26%, rgba(7,9,14,0.5) 44%, rgba(7,9,14,0) 64%)' }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[5] lg:hidden"
+          style={{ background: 'linear-gradient(180deg, rgba(7,9,14,0.95) 0%, rgba(7,9,14,0.88) 58%, rgba(7,9,14,0.2) 82%, rgba(7,9,14,0) 100%)' }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-24"
+          style={{ background: 'linear-gradient(180deg, rgba(8,10,15,0), #080a0f)' }}
+        />
 
-      <MechanismBand />
-
-      <ResearchBand />
-
-      <section aria-labelledby="close-title" className="rounded-lg border border-line bg-surface px-6 py-12 sm:px-12 sm:py-16">
-        <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h2 id="close-title" className="max-w-[18ch] text-3xl sm:text-4xl">
-              Open this weekend&apos;s markets.
-            </h2>
-            <p className="mt-3 max-w-[44ch] text-muted">Play pUSDG on a test network. Nothing here is worth anything, and nothing is real money.</p>
-            <div className="mt-6">
-              <ChainPill onDark />
+        <div className="pointer-events-none relative z-10 mx-auto flex min-h-[inherit] w-full max-w-[1160px] items-center px-4 pb-52 pt-12 sm:px-6 lg:pb-12">
+          <div ref={copy} className="pointer-events-auto max-w-[34rem]">
+            <p
+              data-enter
+              className="inline-flex min-h-[32px] items-center gap-2 rounded-full border border-line-strong bg-bg/60 px-3.5 text-[12px] font-semibold tracking-[0.02em] text-muted"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
+              24/5 Tokenized Equity Protection · Testnet Prototype
+            </p>
+            <h1 data-enter id="hero-title" className="mt-5 text-[40px] leading-[1.02] tracking-[-0.035em] text-balance sm:text-5xl md:text-[60px]">
+              Price the weekend gap before Monday opens.
+            </h1>
+            <p data-enter className="mt-5 max-w-[46ch] text-base leading-relaxed text-muted text-pretty sm:text-lg">
+              Stock oracles go dark from Friday&apos;s close to Sunday night while the news does not. Trade YES and NO cover on the size of that gap,
+              settled on-chain from the first Chainlink round after the close.
+            </p>
+            <div data-enter className="mt-8 flex flex-row items-center gap-3">
+              <Link href="/markets" className="btn flex-1 px-6 sm:min-w-[170px] sm:flex-none">
+                Get Started <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+              <a href="#how" className="btn btn-quiet px-5">
+                How it works
+              </a>
             </div>
           </div>
-          <Link href="/markets" className="btn w-full md:w-auto md:min-w-[180px]">
-            Start Now <ArrowRight size={16} aria-hidden="true" />
-          </Link>
         </div>
       </section>
+
+      <div className="space-y-24 pt-20 md:space-y-36 md:pt-32">
+        <AboutBand />
+        <CapabilitiesBand />
+        <FaqBand />
+
+        <section
+          aria-labelledby="close-title"
+          className="relative overflow-hidden rounded-lg border border-line bg-[#07090e] px-6 py-16 sm:px-12 sm:py-24"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{ background: 'radial-gradient(ellipse 60% 80% at 50% 110%, rgba(59,130,246,0.16), transparent 70%)' }}
+          />
+          <div className="relative flex flex-col items-start gap-8 md:items-center md:text-center">
+            <ChainPill />
+            <h2 id="close-title" className="max-w-[16ch] text-4xl leading-[1.04] tracking-[-0.03em] text-balance sm:text-5xl md:text-[56px]">
+              Ready to price the weekend?
+            </h2>
+            <p className="max-w-[44ch] text-muted">Play pUSDG on a test network. Nothing here is worth anything, and nothing is real money.</p>
+            <Link href="/markets" className="btn px-8 sm:min-w-[190px]">
+              Get Started <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+            <p className="flex flex-wrap gap-x-6 gap-y-1 text-sm font-semibold">
+              <Link href="/protect" className="btn-link inline-flex min-h-[44px] items-center">
+                Protect a Loan
+              </Link>
+              <Link href="/settled" className="btn-link inline-flex min-h-[44px] items-center">
+                Settled Ledger
+              </Link>
+            </p>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
