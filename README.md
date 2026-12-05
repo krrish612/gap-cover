@@ -2,7 +2,7 @@
 
 > **Testnet Prototype · Play `pUSDG` only · Not real money**
 >
-> Live app: **VERCEL_URL_SLOT** (Vercel, production)
+> Live app: **<https://gap-cover-iota.vercel.app>** (Vercel, production)
 >
 > This project runs on a test network with play tokens that have no value.
 > It has not been audited or legally reviewed. Do not use it with real money.

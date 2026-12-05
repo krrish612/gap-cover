@@ -1,0 +1,5 @@
+.impeccable
+.playwright-cli
+.next
+node_modules
+.env*
