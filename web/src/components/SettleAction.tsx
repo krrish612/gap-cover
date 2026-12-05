@@ -56,7 +56,7 @@ export function SettleAction({ weekend }: { weekend: WeekendInfo }) {
   const result = found.data;
 
   return (
-    <div className="mt-4 rounded-xl border border-warn/30 bg-warn/10 p-3.5" aria-label={`Settle ${weekend.symbol}`}>
+    <div className="mt-4 rounded-sm border border-warn/30 bg-warn/10 p-3.5" aria-label={`Settle ${weekend.symbol}`}>
       <p className="flex items-center gap-2 text-sm font-semibold text-warn">
         <IconClock size={15} />
         Trading has closed. This weekend can be settled.

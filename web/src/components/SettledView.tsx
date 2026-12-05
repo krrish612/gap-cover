@@ -23,12 +23,20 @@ interface Claim {
 }
 
 function GapBadge({ weekend }: { weekend: WeekendInfo }) {
-  if (weekend.status === Status.Voided) return <span className="pill pill-warn">Voided: pays 0.50</span>;
-  const tone = weekend.gapBps < 0 ? 'pill-no' : weekend.gapBps > 0 ? 'pill-yes' : '';
+  if (weekend.status === Status.Voided) {
+    return (
+      <p className="text-right">
+        <span className="micro">Outcome</span>
+        <span className="num block text-4xl font-semibold tracking-[-0.03em] text-warn">0.50</span>
+      </p>
+    );
+  }
+  const tone = weekend.gapBps < 0 ? 'text-no-ink' : weekend.gapBps > 0 ? 'text-yes-ink' : 'text-ink';
   return (
-    <span className={`pill num ${tone}`}>
-      <span className="font-sans text-[11px] opacity-80">Gap</span> {formatGap(weekend.gapBps)}
-    </span>
+    <p className="text-right">
+      <span className="micro">Weekend gap</span>
+      <span className={`num block text-4xl font-semibold tracking-[-0.03em] ${tone}`}>{formatGap(weekend.gapBps)}</span>
+    </p>
   );
 }
 
@@ -39,10 +47,10 @@ function WeekendCard({ weekend, tokens, tx }: { weekend: WeekendInfo; tokens: Re
   const markets = [...weekend.markets].sort((a, b) => a.strikeBps - b.strikeBps);
 
   return (
-    <article className="card overflow-hidden" aria-labelledby={`w-${weekend.id}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+    <article className="py-8" aria-labelledby={`w-${weekend.id}`}>
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h2 id={`w-${weekend.id}`} className="text-lg font-semibold">
+          <h2 id={`w-${weekend.id}`} className="text-2xl">
             {weekend.symbol}, weekend {weekend.id}
           </h2>
           <p className="hint mt-0.5">
@@ -53,8 +61,8 @@ function WeekendCard({ weekend, tokens, tx }: { weekend: WeekendInfo; tokens: Re
         <GapBadge weekend={weekend} />
       </div>
 
-      <div className="border-t border-line">
-        <div className="hidden grid-cols-[5rem_1fr_auto] gap-3 px-5 py-2 text-xs text-muted sm:grid" aria-hidden="true">
+      <div className="mt-5">
+        <div className="micro hidden grid-cols-[5rem_1fr_auto] gap-3 border-b border-line pb-2 sm:grid" aria-hidden="true">
           <span>Strike</span>
           <span>Paid</span>
           <span className="text-right">Your tokens</span>
@@ -64,9 +72,9 @@ function WeekendCard({ weekend, tokens, tx }: { weekend: WeekendInfo; tokens: Re
             const mine = redeemables(weekend, m, tokens);
             const paid = voided ? 'Both sides 0.50' : m.yesWon ? 'YES paid 1.00' : 'NO paid 1.00';
             return (
-              <li key={m.marketId} className="border-t border-line px-4 py-3 first:border-t-0 sm:px-5">
+              <li key={m.marketId} className="border-t border-line py-3 first:border-t-0">
                 <div className="grid grid-cols-[5rem_1fr] items-center gap-3 sm:grid-cols-[5rem_1fr_auto]">
-                  <span className={`num text-sm font-semibold ${m.strikeBps < 0 ? 'text-no' : 'text-yes'}`}>{strikeShort(m.strikeBps)}</span>
+                  <span className={`num text-sm font-semibold ${m.strikeBps < 0 ? 'text-no-ink' : 'text-yes-ink'}`}>{strikeShort(m.strikeBps)}</span>
                   <div className="min-w-0">
                     <p className="truncate text-[13px] text-muted">{strikeLabel(m.strikeBps)}</p>
                     <p className="mt-1">
@@ -76,7 +84,7 @@ function WeekendCard({ weekend, tokens, tx }: { weekend: WeekendInfo; tokens: Re
                   {mine.length === 0 ? <span className="hint col-span-2 sm:col-span-1 sm:text-right">No tokens</span> : null}
                 </div>
                 {mine.map((r) => (
-                  <div key={r.tokenId.toString()} className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-elevated p-3">
+                  <div key={r.tokenId.toString()} className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md bg-elevated p-3">
                     <p className="text-sm">
                       <span className="num font-semibold">{formatTokens(r.balance)}</span> {r.label}{' '}
                       <span className="text-muted">pays</span> <span className="num font-semibold">{formatPusdg(r.payout)}</span> pUSDG
@@ -128,23 +136,29 @@ function ClaimBanner({ claims, tx }: { claims: Claim[]; tx: Tx }) {
   }
 
   return (
-    <section className="rounded-2xl border border-yes/40 bg-yes/10 p-4 sm:p-5" aria-labelledby="claim-title">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <section className="rounded-lg bg-ink p-5 text-brand-ink sm:p-6" aria-labelledby="claim-title">
+      <div className="flex flex-wrap items-center justify-between gap-5">
         <div className="flex items-start gap-3">
-          <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-yes/20 text-yes">
-            <IconCheck />
+          <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-yes text-white">
+            <IconCheck size={14} />
           </span>
           <div>
-            <h2 id="claim-title" className="text-lg font-semibold">
-              You have <span className="num text-yes">{formatPusdg(total)} pUSDG</span> to claim
+            <h2 id="claim-title" className="micro !text-white/70">
+              Claimable payouts
             </h2>
-            <p className="hint mt-0.5">
+            <p className="num mt-1 text-3xl font-semibold tracking-[-0.03em]">{formatPusdg(total)} pUSDG</p>
+            <p className="mt-1 text-[13px] text-white/70">
               {claims.length} {claims.length === 1 ? 'payout' : 'payouts'} from winning or voided tokens.
             </p>
           </div>
         </div>
-        <button type="button" className="btn btn-yes w-full sm:w-auto" disabled={!write.ready || tx.busy} onClick={() => void claimAll()}>
-          Claim {formatPusdg(total)} pUSDG
+        <button
+          type="button"
+          className="btn w-full !border-white !bg-white !text-ink hover:!bg-elevated sm:w-auto"
+          disabled={!write.ready || tx.busy}
+          onClick={() => void claimAll()}
+        >
+          Claim all
         </button>
       </div>
     </section>
@@ -169,9 +183,9 @@ function Body() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <ClaimBanner claims={claims} tx={tx} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="divide-y divide-line border-y border-line">
         {past.map((w) => (
           <WeekendCard key={w.id} weekend={w} tokens={tokens} tx={tx} />
         ))}
@@ -186,8 +200,8 @@ function Body() {
 
 export function SettledView() {
   return (
-    <div className="space-y-6">
-      <PageHeader title="Settled weekends">
+    <div className="space-y-8">
+      <PageHeader title="Settlement ledger">
         Past weekends, the gap they ended at, and which side paid. Winning tokens pay 1 pUSDG each. Tokens on the losing side pay nothing.
       </PageHeader>
       <DeploymentGate>

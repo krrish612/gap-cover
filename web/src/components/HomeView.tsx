@@ -8,15 +8,52 @@ import { formatPrice, strikeLabel, strikeShort } from '@/lib/format';
 import { DeploymentGate } from './DeploymentGate';
 import { Faucet } from './Faucet';
 import { SettleAction } from './SettleAction';
-import { CardSkeletons, Countdown, CountdownPill, EmptyState, OddsBadge, OddsBar, PageHeader } from './ui';
+import { CardSkeletons, Countdown, CountdownPill, EmptyState, OddsBadge, OddsBar } from './ui';
 
-function WeekendCard({ asset, weekend, now }: { asset: AssetInfo; weekend: WeekendInfo | undefined; now: number }) {
+/** Friday-close to Monday-open facts of this build. */
+const PROOF: { title: string; value: string }[] = [
+  { title: '24/5 feeds verified', value: '23/23 quiet weekends' },
+  { title: 'Settlement proof', value: '1st round after close' },
+  { title: 'Fallback safety', value: '7d quiet / 14d forced void' },
+];
+
+function ProofStrip() {
+  return (
+    <ul className="grid divide-y divide-line border-y border-line sm:grid-cols-3 sm:divide-x sm:divide-y-0" aria-label="How a weekend settles">
+      {PROOF.map((p) => (
+        <li key={p.title} className="px-0 py-4 sm:px-6 sm:first:pl-0 sm:last:pr-0">
+          <p className="micro">{p.title}</p>
+          <p className="num mt-1 text-sm font-semibold">{p.value}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The next close across open weekends, as a countdown. */
+function NextClose() {
+  const { data } = useGapData();
+  const now = useChainNow();
+  const live = (data?.weekends ?? []).filter((w) => w.status === Status.Open && (now === 0 || now < Number(w.closeTime)));
+  const next = live.reduce<WeekendInfo | null>((a, w) => (a === null || w.closeTime < a.closeTime ? w : a), null);
+  return (
+    <div>
+      <p className="micro">Next trading close</p>
+      <p className="num mt-1 text-3xl font-semibold tracking-[-0.03em]">
+        {next ? <Countdown closeTime={next.closeTime} now={now} /> : <span className="text-muted">None open</span>}
+      </p>
+    </div>
+  );
+}
+
+/** One asset: ticker, Friday price and countdown on the left, the strike ribbon on the right. */
+function MatrixRow({ asset, weekend, now }: { asset: AssetInfo; weekend: WeekendInfo | undefined; now: number }) {
   if (!weekend) {
     return (
-      <article className="card p-4 sm:p-5" aria-labelledby={`asset-${asset.id}`}>
-        <h2 id={`asset-${asset.id}`} className="text-xl font-semibold">
+      <article className="py-8" aria-labelledby={`asset-${asset.id}`}>
+        <h3 id={`asset-${asset.id}`} className="text-3xl">
           {asset.symbol}
-        </h2>
+        </h3>
         <p className="hint mt-2">No weekend is open for {asset.symbol}. One opens after Friday&apos;s close.</p>
       </article>
     );
@@ -24,81 +61,57 @@ function WeekendCard({ asset, weekend, now }: { asset: AssetInfo; weekend: Weeke
   const closed = now !== 0 && now >= Number(weekend.closeTime);
   const markets = [...weekend.markets].sort((a, b) => a.strikeBps - b.strikeBps);
   return (
-    <article className="card flex flex-col p-4 sm:p-5" aria-labelledby={`asset-${asset.id}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id={`asset-${asset.id}`} className="text-xl font-semibold">
+    <article className="grid gap-5 py-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-10" aria-labelledby={`asset-${asset.id}`}>
+      <div className="flex items-end justify-between gap-4 lg:block">
+        <div>
+          <h3 id={`asset-${asset.id}`} className="text-3xl sm:text-4xl">
             {asset.symbol}
-          </h2>
-          <p className="hint mt-0.5">
-            Friday price <span className="num font-semibold text-ink">{formatPrice(weekend.refPrice)}</span>
+          </h3>
+          <p className="mt-3">
+            <span className="micro">Friday close</span>
+            <span className="num mt-0.5 block text-2xl font-semibold tracking-[-0.03em]">{formatPrice(weekend.refPrice)}</span>
           </p>
         </div>
-        <CountdownPill closeTime={weekend.closeTime} now={now} />
+        <div className="lg:mt-4">
+          <CountdownPill closeTime={weekend.closeTime} now={now} />
+        </div>
       </div>
 
-      <ul className="-mx-2 mt-4 space-y-0.5" aria-label={`${asset.symbol} strikes`}>
-        {markets.map((m) => {
-          const down = m.strikeBps < 0;
-          return (
-            <li key={m.marketId}>
-              <Link
-                href={`/market/${m.marketId}`}
-                className="grid min-h-[52px] grid-cols-[4.25rem_1fr_6.5rem] items-center gap-3 rounded-lg px-2 py-2 transition-colors duration-150 hover:bg-elevated"
-                aria-label={`${asset.symbol}: ${strikeLabel(m.strikeBps)}, ${m.oddsBps === 0 ? 'no odds yet' : `${m.oddsBps / 100} percent chance`}`}
-              >
-                <span className="leading-tight">
-                  <span className={`num block text-sm font-semibold ${down ? 'text-no' : 'text-yes'}`}>{strikeShort(m.strikeBps)}</span>
-                  <span className="block text-[11px] text-muted">{down ? 'or lower' : 'or higher'}</span>
-                </span>
-                <OddsBar bps={m.oddsBps} tone={down ? 'no' : 'yes'} />
-                <span className="text-right">
-                  <OddsBadge bps={m.oddsBps} />
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      {closed ? <SettleAction weekend={weekend} /> : null}
+      <div className="min-w-0">
+        <ul className="grid grid-cols-5 divide-x divide-line overflow-hidden rounded-lg border border-line bg-surface" aria-label={`${asset.symbol} strikes`}>
+          {markets.map((m) => {
+            const down = m.strikeBps < 0;
+            return (
+              <li key={m.marketId} className="min-w-0">
+                <Link
+                  href={`/market/${m.marketId}`}
+                  className="ribbon-cell flex h-full min-h-[84px] flex-col justify-between gap-2.5 px-2 py-3 sm:px-3.5"
+                  aria-label={`${asset.symbol}: ${strikeLabel(m.strikeBps)}, ${m.oddsBps === 0 ? 'no odds yet' : `${m.oddsBps / 100} percent chance`}`}
+                >
+                  <span className={`num text-sm font-semibold sm:text-base ${down ? 'text-no-ink' : 'text-yes-ink'}`}>{strikeShort(m.strikeBps)}</span>
+                  <OddsBar bps={m.oddsBps} tone={down ? 'no' : 'yes'} />
+                  <span className="num text-xs sm:hidden" aria-hidden="true">
+                    {m.oddsBps === 0 ? '—' : `${m.oddsBps / 100}%`}
+                  </span>
+                  <span className="hidden text-xs leading-tight sm:inline">
+                    <OddsBadge bps={m.oddsBps} />
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        {closed ? <SettleAction weekend={weekend} /> : null}
+      </div>
     </article>
   );
 }
 
-function Summary({ weekends, now }: { weekends: WeekendInfo[]; now: number }) {
-  const open = weekends.filter((w) => w.status === Status.Open);
-  const live = open.filter((w) => now === 0 || now < Number(w.closeTime));
-  const waiting = open.length - live.length;
-  const markets = open.reduce((n, w) => n + w.markets.length, 0);
-  const next = live.reduce<WeekendInfo | null>((a, w) => (a === null || w.closeTime < a.closeTime ? w : a), null);
-  return (
-    <ul className="flex flex-wrap gap-2" aria-label="Live status">
-      <li className="pill pill-yes">
-        <span className="h-1.5 w-1.5 rounded-full bg-yes" aria-hidden="true" />
-        <span className="num">{live.length}</span> open {live.length === 1 ? 'weekend' : 'weekends'}
-      </li>
-      <li className="pill">
-        <span className="num">{markets}</span> markets
-      </li>
-      {next ? (
-        <li className="pill">
-          Next close <Countdown closeTime={next.closeTime} now={now} />
-        </li>
-      ) : null}
-      {waiting > 0 ? (
-        <li className="pill pill-warn">
-          <span className="num">{waiting}</span> waiting to settle
-        </li>
-      ) : null}
-    </ul>
-  );
-}
-
-function Body() {
+function Matrix() {
   const { data, isLoading, error } = useGapData();
   const now = useChainNow();
 
-  if (isLoading) return <CardSkeletons count={3} label="Loading markets" />;
+  if (isLoading) return <CardSkeletons count={2} label="Loading markets" />;
   if (error || !data) {
     return (
       <div role="alert" className="tx-banner" data-tone="no">
@@ -111,35 +124,50 @@ function Body() {
   }
 
   return (
-    <div className="space-y-5">
-      <Summary weekends={data.weekends} now={now} />
-      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {data.assets
-          .filter((a) => a.active)
-          .map((asset) => (
-            <WeekendCard
-              key={asset.id}
-              asset={asset}
-              weekend={data.weekends.find((w) => w.assetId === asset.id && w.status === Status.Open)}
-              now={now}
-            />
-          ))}
-      </div>
+    <div className="divide-y divide-line border-y border-line">
+      {data.assets
+        .filter((a) => a.active)
+        .map((asset) => (
+          <MatrixRow
+            key={asset.id}
+            asset={asset}
+            weekend={data.weekends.find((w) => w.assetId === asset.id && w.status === Status.Open)}
+            now={now}
+          />
+        ))}
     </div>
   );
 }
 
 export function HomeView() {
   return (
-    <div className="space-y-6">
-      <PageHeader title="Weekend gap markets">
-        Each weekend, every stock has markets on the gap between its Friday price and Monday&apos;s first price. Pick a strike,
-        read the odds the crowd gives it, and trade.
-      </PageHeader>
-      <DeploymentGate>
-        <Faucet />
-        <Body />
-      </DeploymentGate>
+    <div className="space-y-10 md:space-y-12">
+      <section aria-labelledby="masthead" className="grid gap-8 md:grid-cols-[minmax(0,1fr)_auto] md:items-end md:gap-16">
+        <div>
+          <h1 id="masthead" className="max-w-[22ch] text-3xl sm:text-4xl md:text-[44px] md:leading-[1.06]">
+            Weekend Gap Cover for 24/5 Tokenized Equities
+          </h1>
+          <p className="mt-5 max-w-xl text-base text-muted">
+            Stocks trade from Friday&apos;s close to Monday&apos;s open without you. Trade the size of that gap, or cover a loan against it. Every
+            weekend settles from the first price after the close.
+          </p>
+        </div>
+        <div className="space-y-6">
+          <NextClose />
+          <Faucet />
+        </div>
+      </section>
+
+      <ProofStrip />
+
+      <section aria-labelledby="matrix-title" className="space-y-5">
+        <h2 id="matrix-title" className="text-2xl">
+          Open markets
+        </h2>
+        <DeploymentGate>
+          <Matrix />
+        </DeploymentGate>
+      </section>
     </div>
   );
 }

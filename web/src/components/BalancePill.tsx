@@ -28,23 +28,24 @@ export function BalancePill() {
   if (!deployment || !write.connected) return null;
   const busy = tx.state.status === 'wallet' || tx.state.status === 'pending';
   return (
-    <div className="balance flex items-center gap-1" aria-label="Wallet balance">
-      <span className="pill h-9" title="Your play pUSDG">
-        <span className="num">{wallet.data ? formatPusdg((wallet.data.pusdg / 10_000n) * 10_000n) : '…'}</span>
-        <span className="hidden text-muted sm:inline">pUSDG</span>
+    <div className="balance flex items-stretch overflow-hidden rounded-md border border-line-strong bg-surface" aria-label="Wallet balance">
+      <span className="flex min-h-[44px] items-center gap-1.5 px-3 text-sm" title="Your play pUSDG">
+        <span className="num font-semibold">{wallet.data ? formatPusdg((wallet.data.pusdg / 10_000n) * 10_000n) : '…'}</span>
+        <span className="micro hidden sm:inline">pUSDG</span>
       </span>
       <span className="sr-only" aria-live="polite">
         {wallet.data ? `Balance ${formatPusdg(wallet.data.pusdg)} pUSDG` : ''}
       </span>
       <button
         type="button"
-        className="btn btn-quiet w-11 px-0"
+        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 border-l border-line-strong px-3 text-sm font-semibold transition-colors duration-150 hover:bg-elevated active:scale-[0.97] disabled:text-muted"
         disabled={!ready}
         aria-label="Get 1,000 free play pUSDG"
         title="Get 1,000 free play pUSDG"
         onClick={() => void drip()}
       >
         {busy ? <IconSpinner /> : <IconPlus />}
+        <span className="hidden sm:inline">Faucet</span>
       </button>
     </div>
   );

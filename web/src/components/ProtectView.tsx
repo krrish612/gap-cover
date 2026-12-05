@@ -30,7 +30,12 @@ function Chips({ label, items, onPick }: { label: string; items: { text: string;
   return (
     <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={label}>
       {items.map((item) => (
-        <button key={item.text} type="button" className="pill hit-slop min-h-[32px] px-3 hover:bg-line" onClick={() => onPick(item.value)}>
+        <button
+          key={item.text}
+          type="button"
+          className="num inline-flex min-h-[44px] items-center justify-center rounded-md border border-line-strong bg-surface px-3 text-sm font-medium transition-[background-color,transform] duration-150 hover:bg-elevated active:scale-[0.97] sm:min-h-[36px]"
+          onClick={() => onPick(item.value)}
+        >
           {item.text}
         </button>
       ))}
@@ -98,10 +103,10 @@ function Gauge({ dropBps, strikes, chosen }: { dropBps: number; strikes: readonl
       aria-label={`Liquidated by a ${dropBps / 100}% fall.${chosen !== null ? ` Recommended strike ${strikeShort(chosen)}.` : ''}`}
       className="relative mt-3 h-[86px] select-none"
     >
-      <div className="absolute left-0 right-0 top-9 h-2 rounded-full bg-elevated" />
-      <div className="absolute left-0 top-9 h-2 rounded-l-full bg-yes/40" style={{ width: at(dropBps) }} />
-      <div className="absolute right-0 top-9 h-2 rounded-r-full bg-no/40" style={{ left: at(dropBps) }} />
-      <span className="absolute left-0 top-0 text-[11px] text-muted">Friday 0%</span>
+      <div className="absolute left-0 right-0 top-9 h-2 rounded-sm bg-elevated" />
+      <div className="absolute left-0 top-9 h-2 rounded-l-sm bg-yes/50" style={{ width: at(dropBps) }} />
+      <div className="absolute right-0 top-9 h-2 rounded-r-sm bg-no/50" style={{ left: at(dropBps) }} />
+      <span className="micro absolute left-0 top-0">Entry</span>
       {downs.map((s) => (
         <div key={s} className="absolute top-7" style={{ left: at(-s) }}>
           <div className={`-translate-x-1/2 ${s === chosen ? 'h-6 w-0.5 bg-brand' : 'h-6 w-px bg-line-strong'}`} />
@@ -111,7 +116,7 @@ function Gauge({ dropBps, strikes, chosen }: { dropBps: number; strikes: readonl
         </div>
       ))}
       <div className="absolute top-0" style={{ left: at(dropBps) }}>
-        <span className="num absolute left-0 top-0 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold text-no">
+        <span className="num absolute left-0 top-0 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold text-no-ink">
           Liquidated {strikeShort(-dropBps)}
         </span>
         <div className="absolute left-0 top-5 h-[40px] w-0.5 -translate-x-1/2 bg-no" />
@@ -170,10 +175,10 @@ function Body() {
   const collateralUnits = collateral !== null ? Number(collateral) : 0;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
-      <section className="card space-y-5 p-4 sm:p-5 lg:sticky lg:top-24" aria-labelledby="calc">
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-14">
+      <section className="space-y-6 lg:sticky lg:top-24" aria-labelledby="calc">
         <div>
-          <h2 id="calc" className="text-lg font-semibold">
+          <h2 id="calc" className="text-xl">
             Your loan
           </h2>
           <p className="hint mt-1">Amounts are in play pUSDG. This is a practice calculator.</p>
@@ -195,8 +200,8 @@ function Body() {
                     type="button"
                     role="radio"
                     aria-checked={on}
-                    className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold transition-colors duration-150 ${
-                      on ? 'border-brand bg-brand/15 text-ink' : 'border-line-strong text-muted hover:text-ink'
+                    className={`min-h-[44px] rounded-md border px-5 text-sm font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.97] ${
+                      on ? 'border-ink bg-ink text-brand-ink' : 'border-line-strong bg-surface text-muted hover:text-ink'
                     }`}
                     onClick={() => setAssetChoice(w.assetId)}
                   >
@@ -245,8 +250,8 @@ function Body() {
         </Field>
       </section>
 
-      <section className="card min-w-0 p-4 sm:p-5" aria-labelledby="answer" aria-live="polite">
-        <h2 id="answer" className="text-lg font-semibold">
+      <section className="card min-w-0 p-5 sm:p-7" aria-labelledby="answer" aria-live="polite">
+        <h2 id="answer" className="text-xl">
           What would cover you
         </h2>
         {open.length === 0 ? (
@@ -256,7 +261,7 @@ function Body() {
         ) : liquidation === null ? (
           <p className="hint mt-3">Enter a loan size and a collateral value, for example 6000 and 10000.</p>
         ) : liquidation.kind === 'invalid' ? (
-          <p className="mt-3 text-no">{liquidation.reason}</p>
+          <p className="mt-3 text-no-ink">{liquidation.reason}</p>
         ) : liquidation.kind === 'already' ? (
           <div className="tx-banner mt-3" data-tone="no" role="alert">
             Your loan is already at or above the liquidation limit, so no weekend cover can keep it safe. Repay some of it or add collateral first.
@@ -264,7 +269,7 @@ function Body() {
         ) : (
           <div className="mt-3 space-y-5">
             <p>
-              A fall of <strong className="num text-no">{(liquidation.dropBps / 100).toFixed(2)}%</strong> in {weekend?.symbol} liquidates you.
+              A fall of <strong className="num text-no-ink">{(liquidation.dropBps / 100).toFixed(2)}%</strong> in {weekend?.symbol} liquidates you.
             </p>
             <Gauge dropBps={liquidation.dropBps} strikes={strikes} chosen={strike} />
 
@@ -276,16 +281,16 @@ function Body() {
               </p>
             ) : (
               <>
-                <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-5 border-y border-line py-5 sm:grid-cols-4">
                   {[
                     ['Exact drop', `${(liquidation.dropBps / 100).toFixed(2)}%`],
                     ['Recommended strike', strikeShort(strike)],
                     ['Contracts', formatTokens(contracts)],
                     ['Pays if it wins', `${formatPusdg(contracts * UNIT)}`],
                   ].map(([label, value], i) => (
-                    <div key={label} className="well p-3">
-                      <dt className="hint">{label}</dt>
-                      <dd className={`num mt-1 text-lg font-semibold ${i === 1 ? 'text-brand' : ''}`}>{value}</dd>
+                    <div key={label} className="min-w-0">
+                      <dt className="micro">{label}</dt>
+                      <dd className={`num mt-1 text-xl font-semibold tracking-[-0.02em] ${i === 1 ? 'text-yes-ink' : ''}`}>{value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -295,13 +300,13 @@ function Body() {
                 </p>
 
                 <div>
-                  <h3 className="text-sm font-semibold">Order book fill preview</h3>
+                  <h3 className="micro">Order book fill preview</h3>
                   {plan.fills.length === 0 ? (
                     <p className="hint mt-2">No YES tokens are for sale in this market. Someone can post an offer from its market page.</p>
                   ) : (
                     <>
-                      <div className="well mt-2 overflow-hidden">
-                        <div className="grid grid-cols-[1fr_1fr_1fr] gap-2 border-b border-line px-3 py-2 text-xs text-muted" aria-hidden="true">
+                      <div className="mt-2 overflow-hidden rounded-md border border-line">
+                        <div className="micro grid grid-cols-[1fr_1fr_1fr] gap-2 border-b border-line px-3 py-2" aria-hidden="true">
                           <span>Contracts</span>
                           <span className="text-right">Price</span>
                           <span className="text-right">Cost</span>
@@ -332,10 +337,10 @@ function Body() {
                   )}
                 </div>
 
-                <ol className="space-y-4">
-                  <li className="well p-4">
+                <ol className="divide-y divide-line border-t border-line">
+                  <li className="py-5">
                     <div className="flex items-center gap-2">
-                      <span className={`grid h-6 w-6 place-items-center rounded-full border text-xs font-semibold ${covered ? 'border-yes/50 bg-yes/15 text-yes' : 'border-brand bg-brand/15'}`}>
+                      <span className={`grid h-6 w-6 place-items-center rounded-full border text-xs font-semibold ${covered ? 'border-yes bg-yes-soft text-yes-ink' : 'border-ink'}`}>
                         {covered ? <IconCheck size={13} /> : 1}
                       </span>
                       <h3 className="text-sm font-semibold">Buy cover</h3>
@@ -353,9 +358,9 @@ function Body() {
                     </div>
                   </li>
                   {market ? (
-                    <li className="well p-4" aria-labelledby="link">
+                    <li className="py-5" aria-labelledby="link">
                       <div className="flex items-center gap-2">
-                        <span className="grid h-6 w-6 place-items-center rounded-full border border-line-strong text-xs font-semibold">2</span>
+                        <span className="grid h-6 w-6 place-items-center rounded-full border border-ink text-xs font-semibold">2</span>
                         <h3 id="link" className="text-sm font-semibold">
                           Link to loan
                         </h3>
@@ -415,7 +420,7 @@ function Body() {
 
 export function ProtectView() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <PageHeader title="Protect my loan">
         Tell us about a loan backed by a stock. We work out how far it can fall over a weekend before you are liquidated, and which cover fits.
       </PageHeader>

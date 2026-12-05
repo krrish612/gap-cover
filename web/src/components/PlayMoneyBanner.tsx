@@ -2,20 +2,22 @@
 
 import { chainName } from '@/config/chains';
 import { useDeployment } from '@/hooks/useDeployment';
-import { IconAlert } from './icons';
 
-/** Shown on every page. Nothing here is worth anything. */
+/** A 32px utility strip on every page. Nothing here is worth anything. */
 export function PlayMoneyBanner() {
   const { deployedOn, chainId } = useDeployment();
   const network = deployedOn !== null ? chainName(deployedOn) : chainName(chainId);
   return (
-    <div role="note" aria-label="Play money notice" className="border-b border-warn/25 bg-warn/10 text-warn">
-      <div className="mx-auto flex min-h-[36px] max-w-6xl items-center gap-2 px-4 py-1.5 text-[13px] font-medium sm:px-6">
-        <IconAlert size={15} />
-        <p className="min-w-0 flex-1 leading-snug">
-          Play money. Testnet only. These tokens are for practice and are worth nothing.
+    <div role="note" aria-label="Play money notice" className="border-b border-[#EFE3B0] bg-warn-soft text-warn">
+      <div className="mx-auto flex h-8 max-w-[1160px] items-center justify-between gap-3 px-4 text-[12px] font-medium sm:px-6">
+        <p className="min-w-0 truncate">
+          Testnet Prototype <span aria-hidden="true">·</span> Play pUSDG only <span aria-hidden="true">·</span> Not real money
         </p>
-        <span className="pill pill-warn hidden sm:inline-flex">{network}</span>
+        <p className="flex shrink-0 items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-warn" aria-hidden="true" />
+          <span className="num hidden sm:inline">{network}</span>
+          <span className="sr-only sm:hidden">{network}</span>
+        </p>
       </div>
     </div>
   );

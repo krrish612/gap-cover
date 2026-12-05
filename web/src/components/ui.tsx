@@ -6,7 +6,7 @@ import { useDeployment } from '@/hooks/useDeployment';
 import type { TxState } from '@/hooks/useTx';
 import { formatOdds } from '@/lib/format';
 import { formatCountdown } from '@/lib/time';
-import { IconAlert, IconCheck, IconClock, IconSpinner } from './icons';
+import { IconAlert, IconCheck, IconSpinner } from './icons';
 
 /** Text for a chance: "12% chance", or a muted "No odds yet". */
 export function OddsBadge({ bps }: { bps: number }) {
@@ -42,8 +42,7 @@ export function CountdownPill({ closeTime, now }: { closeTime: bigint; now: numb
   const closed = left <= 0;
   const tone = closed ? 'pill-no' : left < 3_600 ? 'pill-warn' : '';
   return (
-    <span className={`pill ${tone}`}>
-      <IconClock size={13} />
+    <span className={`stamp ${tone}`}>
       {closed ? 'Closed' : <><span className="sr-only">Closes in </span><Countdown closeTime={closeTime} now={now} /></>}
     </span>
   );
@@ -57,7 +56,7 @@ export function CardSkeletons({ count = 2, label }: { count?: number; label: str
         <div key={i} className="card space-y-3 p-5" aria-hidden="true">
           <div className="flex items-center justify-between">
             <div className="skeleton h-6 w-20" />
-            <div className="skeleton h-6 w-24 rounded-full" />
+            <div className="skeleton h-6 w-24" />
           </div>
           <div className="skeleton h-4 w-2/3" />
           <div className="skeleton h-12 w-full" />
@@ -74,8 +73,8 @@ export function PageHeader({ title, children, aside }: { title: string; children
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold sm:text-3xl">{title}</h1>
-        {children ? <p className="mt-2 max-w-xl text-muted">{children}</p> : null}
+        <h1 className="text-3xl font-extrabold text-brand sm:text-4xl">{title}</h1>
+        {children ? <p className="mt-3 max-w-xl text-muted">{children}</p> : null}
       </div>
       {aside}
     </div>

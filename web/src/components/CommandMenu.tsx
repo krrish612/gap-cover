@@ -212,7 +212,7 @@ export function CommandMenu() {
                   id={`cmd-${command.id}`}
                   role="option"
                   aria-selected={index === active}
-                  className="cmd-option flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-lg px-3"
+                  className="cmd-option flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-sm px-3"
                   onPointerEnter={() => setActive(index)}
                   onClick={() => choose(command)}
                 >

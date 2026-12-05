@@ -1,7 +1,7 @@
 'use client';
 
 import '@rainbow-me/rainbowkit/styles.css';
-import { RainbowKitProvider, darkTheme } from '@rainbow-me/rainbowkit';
+import { RainbowKitProvider, lightTheme } from '@rainbow-me/rainbowkit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { WagmiProvider } from 'wagmi';
@@ -20,7 +20,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
         <RainbowKitProvider
-          theme={darkTheme({ accentColor: '#5b9bff', accentColorForeground: '#07101f', borderRadius: 'medium', overlayBlur: 'small' })}
+          theme={lightTheme({ accentColor: '#0e0f12', accentColorForeground: '#ffffff', borderRadius: 'small', overlayBlur: 'none' })}
           modalSize="compact"
         >
           <ToastProvider>{children}</ToastProvider>

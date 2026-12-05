@@ -33,7 +33,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'buy', label: 'Buy' },
   { id: 'sell', label: 'Sell' },
   { id: 'mint', label: 'Mint / Burn' },
-  { id: 'offers', label: 'My offers' },
 ];
 
 const percentText = (price: bigint): string => `${Number(oddsFromPrice(price)) / 100}%`;
@@ -55,16 +54,16 @@ function BookTable({
   tradable: boolean;
 }) {
   const biggest = offers.reduce((m, o) => (o.amount > m ? o.amount : m), 1n);
-  const tone = side === 'YES' ? 'bg-yes/15' : 'bg-no/15';
+  const tone = side === 'YES' ? 'bg-yes/10' : 'bg-no/10';
   return (
-    <section className="card overflow-hidden" aria-labelledby={`book-${side}`}>
+    <section className="min-w-0" aria-labelledby={`book-${side}`}>
       <div className="flex items-center justify-between px-4 pt-4">
         <h2 id={`book-${side}`} className="text-base font-semibold">
           {side} for sale
         </h2>
         <span className={`pill ${side === 'YES' ? 'pill-yes' : 'pill-no'}`}>{side}</span>
       </div>
-      <div className="mt-3 grid grid-cols-[1fr_4rem_4rem] gap-2 border-b border-line px-4 pb-2 text-xs text-muted" aria-hidden="true">
+      <div className="micro mt-3 grid grid-cols-[1fr_4rem_4rem] gap-2 border-b border-line px-4 pb-2" aria-hidden="true">
         <span>Price (pUSDG)</span>
         <span className="text-right">Chance</span>
         <span className="text-right">Size</span>
@@ -111,9 +110,9 @@ function BookTable({
 
 function Steps({ approved, needed }: { approved: boolean; needed: boolean }) {
   const step = (done: boolean, active: boolean, n: number, label: string) => (
-    <li className={`flex items-center gap-2 ${active ? 'text-ink' : done ? 'text-yes' : 'text-muted'}`}>
+    <li className={`flex items-center gap-2 ${active ? 'text-ink' : done ? 'text-yes-ink' : 'text-muted'}`}>
       <span
-        className={`grid h-5 w-5 place-items-center rounded-full border text-[11px] font-semibold ${
+        className={`grid h-5 w-5 place-items-center rounded-sm border text-[11px] font-semibold ${
           done ? 'border-yes/50 bg-yes/15' : active ? 'border-brand bg-brand/15' : 'border-line-strong'
         }`}
       >
@@ -143,7 +142,12 @@ function QuickChips({ values, onPick, label }: { values: string[]; onPick: (v: s
   return (
     <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={label}>
       {values.map((v) => (
-        <button key={v} type="button" className="pill hit-slop min-h-[32px] px-3 hover:bg-line" onClick={() => onPick(v)}>
+        <button
+          key={v}
+          type="button"
+          className="num inline-flex min-h-[44px] min-w-[56px] items-center justify-center rounded-md border border-line-strong bg-surface px-3 text-sm font-medium transition-[background-color,transform] duration-150 hover:bg-elevated active:scale-[0.97] sm:min-h-[36px]"
+          onClick={() => onPick(v)}
+        >
           {v}
         </button>
       ))}
@@ -266,25 +270,29 @@ function Body({ marketId }: { marketId: number }) {
         </Link>
         <span aria-hidden="true">/</span>
         <span>{weekend.symbol}</span>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page" className="text-ink">
+          {strikeBps < 0 ? 'Down' : 'Up'} {Math.abs(strikeBps) / 100}% or more
+        </span>
       </nav>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
-        <div className="min-w-0 space-y-5">
-          <header className="card p-4 sm:p-6">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-10">
+        <div className="min-w-0 space-y-8">
+          <header>
             <div className="flex flex-wrap items-center gap-2">
               <span className="pill">{weekend.symbol}</span>
               {open && tradable ? <CountdownPill closeTime={weekend.closeTime} now={now} /> : null}
               {status ? <span className={`pill ${weekend.status === Status.Voided ? 'pill-warn' : ''}`}>{status}</span> : null}
             </div>
-            <h1 className="mt-3 text-2xl font-semibold sm:text-3xl">{strikeLabel(strikeBps)}</h1>
+            <h1 className="mt-4 text-3xl sm:text-4xl">{strikeLabel(strikeBps)}</h1>
             <p className="mt-2 max-w-xl text-muted">
               Friday price <span className="num text-ink">{formatPrice(weekend.refPrice)}</span>. YES pays 1 pUSDG if the first price after
               the weekend is {Math.abs(strikeBps) / 100}% or more {strikeBps < 0 ? 'below' : 'above'} it. Otherwise NO pays 1.
             </p>
             <div className="mt-5">
               <div className="flex items-end justify-between gap-3">
-                <p className="hint">Chance of YES (last trade)</p>
-                <p className="num text-3xl font-semibold">{oddsBps === 0 ? <span className="text-lg text-muted">No odds yet</span> : `${oddsBps / 100}%`}</p>
+                <p className="micro">Chance of YES (last trade)</p>
+                <p className="num text-5xl font-semibold tracking-[-0.03em]">{oddsBps === 0 ? <span className="text-lg text-muted">No odds yet</span> : `${oddsBps / 100}%`}</p>
               </div>
               <div className="mt-2">
                 <OddsBar bps={oddsBps} tone={strikeBps < 0 ? 'no' : 'yes'} />
@@ -312,7 +320,7 @@ function Body({ marketId }: { marketId: number }) {
             ) : null}
           </header>
 
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="card grid divide-y divide-line overflow-hidden md:grid-cols-2 md:divide-x md:divide-y-0">
             <BookTable
               side="YES"
               offers={yesOffers}
@@ -336,26 +344,64 @@ function Body({ marketId }: { marketId: number }) {
               tradable={tradable}
             />
           </div>
+
+          <section className="card" aria-labelledby="position-title">
+            <div className="border-b border-line px-4 py-3 sm:px-5">
+              <h2 id="position-title" className="text-base">
+                Your position and open offers
+              </h2>
+            </div>
+            {write.connected ? (
+              <div className="space-y-5 p-4 sm:p-5">
+                <dl className="grid grid-cols-3 gap-4">
+                  {[
+                    ['pUSDG', formatPusdg(wallet.data?.pusdg ?? 0n)],
+                    ['YES held', formatTokens(yesBal)],
+                    ['NO held', formatTokens(noBal)],
+                  ].map(([label, value]) => (
+                    <div key={label} className="min-w-0">
+                      <dt className="micro">{label}</dt>
+                      <dd className="num mt-1 truncate text-lg font-semibold">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {myOffers.length === 0 ? (
+                  <p className="hint">You have no open offers in this market.</p>
+                ) : (
+                  <ul className="divide-y divide-line border-t border-line">
+                    {myOffers.map((offer) => {
+                      const offerSide: Side = offer.tokenId === yesId ? 'YES' : 'NO';
+                      return (
+                        <li key={offer.id} className="flex items-center justify-between gap-3 py-3">
+                          <div className="min-w-0">
+                            <p className="text-sm">
+                              <span className={`font-semibold ${offerSide === 'YES' ? 'text-yes-ink' : 'text-no-ink'}`}>{offerSide}</span>{' '}
+                              <span className="num">{formatTokens(offer.amount)}</span> left
+                            </p>
+                            <p className="hint num">at {formatPusdg(offer.price)} each</p>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-quiet shrink-0"
+                            disabled={!write.ready}
+                            aria-label={`Cancel offer of ${formatTokens(offer.amount)} ${offerSide} and take the tokens back`}
+                            onClick={() => cancel(offer, offerSide)}
+                          >
+                            Cancel
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              <p className="hint p-4 sm:p-5">Connect a wallet to see your position and offers.</p>
+            )}
+          </section>
         </div>
 
         <aside className="card p-4 sm:p-5 lg:sticky lg:top-24" aria-label="Trade">
-          {write.connected ? (
-            <dl className="well mb-4 grid grid-cols-3 divide-x divide-line text-center">
-              {[
-                ['pUSDG', formatPusdg(wallet.data?.pusdg ?? 0n)],
-                ['YES', formatTokens(yesBal)],
-                ['NO', formatTokens(noBal)],
-              ].map(([label, value]) => (
-                <div key={label} className="px-2 py-2.5">
-                  <dt className="hint">{label}</dt>
-                  <dd className="num mt-0.5 truncate text-sm font-semibold">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <p className="hint mb-4">Connect a wallet to see your balances.</p>
-          )}
-
           <div role="tablist" aria-label="Trade type" className="seg" onKeyDown={onTabKey}>
             {TABS.map((t) => (
               <button
@@ -383,7 +429,7 @@ function Body({ marketId }: { marketId: number }) {
                     <div>
                       <p className="hint">Buying</p>
                       <p className="mt-0.5 font-semibold">
-                        <span className={chosenSide === 'YES' ? 'text-yes' : 'text-no'}>{chosenSide}</span> at{' '}
+                        <span className={chosenSide === 'YES' ? 'text-yes-ink' : 'text-no-ink'}>{chosenSide}</span> at{' '}
                         <span className="num">{formatPusdg(chosen.price)}</span>
                       </p>
                     </div>
@@ -402,7 +448,7 @@ function Body({ marketId }: { marketId: number }) {
                       name="buy-qty"
                       autoComplete="off"
                       spellCheck={false}
-                      className="field num"
+                      className="field-big num"
                       inputMode="numeric"
                       value={buyText}
                       onChange={(e) => setBuyText(e.target.value)}
@@ -411,8 +457,8 @@ function Body({ marketId }: { marketId: number }) {
                     />
                     <QuickChips
                       label="Quick amounts"
-                      values={['1', '10', '50', formatTokens(chosen.amount)]}
-                      onPick={(v) => setBuyText(v.replace(/,/g, ''))}
+                      values={['10', '50', '100', 'Max']}
+                      onPick={(v) => setBuyText(v === 'Max' ? chosen.amount.toString() : v)}
                     />
                   </div>
                   <dl id="buy-split" className="divide-y divide-line text-sm">
@@ -421,8 +467,9 @@ function Body({ marketId }: { marketId: number }) {
                         <Row label="You pay" strong>
                           {formatPusdg(split.cost)} pUSDG
                         </Row>
-                        <Row label="Seller receives">{formatPusdg(split.makerReceives)}</Row>
-                        <Row label={`Fee (${chosen.feeBps / 100}%, from the seller)`}>{formatPusdg(split.fee)}</Row>
+                        <Row label="Seller gets">{formatPusdg(split.makerReceives)}</Row>
+                        <Row label={`${chosen.feeBps / 100}% locked fee (from the seller)`}>{formatPusdg(split.fee)}</Row>
+                        {buyQty !== null ? <Row label={`Payout if ${chosenSide}`}>{formatPusdg(buyQty * UNIT)} pUSDG</Row> : null}
                       </>
                     ) : (
                       <p className="hint py-2">Enter a whole number from 1 to {formatTokens(chosen.amount)}.</p>
@@ -475,7 +522,7 @@ function Body({ marketId }: { marketId: number }) {
                     name="sell-amount"
                     autoComplete="off"
                     spellCheck={false}
-                    className="field num"
+                    className="field-big num"
                     inputMode="numeric"
                     value={offerAmount}
                     onChange={(e) => setOfferAmount(e.target.value)}
@@ -506,7 +553,7 @@ function Body({ marketId }: { marketId: number }) {
                 </dl>
                 <p className="hint">Your tokens move into the market until someone buys them or you cancel. A fee comes out of the proceeds.</p>
                 {offerQty !== null && offerQty > held ? (
-                  <p className="hint text-no" role="status">
+                  <p className="hint text-no-ink" role="status">
                     You hold only {formatTokens(held)} {side} tokens.
                   </p>
                 ) : null}
@@ -563,7 +610,7 @@ function Body({ marketId }: { marketId: number }) {
                     name="set-amount"
                     autoComplete="off"
                     spellCheck={false}
-                    className="field num"
+                    className="field-big num"
                     inputMode="numeric"
                     value={setText}
                     onChange={(e) => setSetText(e.target.value)}
@@ -616,35 +663,9 @@ function Body({ marketId }: { marketId: number }) {
             ) : null}
 
             {active === 'offers' ? (
-              myOffers.length === 0 ? (
-                <p className="hint py-4">{write.connected ? 'You have no open offers in this market.' : 'Connect a wallet to see your offers.'}</p>
-              ) : (
-                <ul className="divide-y divide-line">
-                  {myOffers.map((offer) => {
-                    const offerSide: Side = offer.tokenId === yesId ? 'YES' : 'NO';
-                    return (
-                      <li key={offer.id} className="flex items-center justify-between gap-3 py-3">
-                        <div className="min-w-0">
-                          <p className="text-sm">
-                            <span className={`font-semibold ${offerSide === 'YES' ? 'text-yes' : 'text-no'}`}>{offerSide}</span>{' '}
-                            <span className="num">{formatTokens(offer.amount)}</span> left
-                          </p>
-                          <p className="hint num">at {formatPusdg(offer.price)} each</p>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn btn-quiet shrink-0"
-                          disabled={!write.ready}
-                          aria-label={`Cancel offer of ${formatTokens(offer.amount)} ${offerSide} and take the tokens back`}
-                          onClick={() => cancel(offer, offerSide)}
-                        >
-                          Cancel
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )
+              <p className="hint py-4">
+                Trading is closed. Your open offers are under Your position, and Cancel stays on until you have your tokens back.
+              </p>
             ) : null}
           </div>
 

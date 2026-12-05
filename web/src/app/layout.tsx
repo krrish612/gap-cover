@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { BottomNav } from '@/components/BottomNav';
 import { Header } from '@/components/Header';
@@ -7,15 +7,15 @@ import { PlayMoneyBanner } from '@/components/PlayMoneyBanner';
 import { Providers } from './providers';
 import './globals.css';
 
-const body = Inter({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
-const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap' });
+const body = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-body', display: 'swap' });
+const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-mono', display: 'swap' });
 
 export const metadata: Metadata = {
   title: { default: 'Gap Cover', template: '%s | Gap Cover' },
   description: 'Practice markets on how far a stock opens from its Friday price. Play money, test network only.',
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#0a0d12' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#f7f7f5' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -27,7 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Providers>
           <PlayMoneyBanner />
           <Header />
-          <main id="main" className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 md:pb-16 md:pt-8">
+          <main id="main" className="mx-auto w-full max-w-[1160px] px-4 pb-28 pt-8 sm:px-6 md:pb-20 md:pt-12">
             {children}
           </main>
           <BottomNav />
