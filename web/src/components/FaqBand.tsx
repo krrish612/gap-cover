@@ -43,8 +43,7 @@ export function FaqBand() {
     <section id="faq" aria-labelledby="faq-title" className="scroll-mt-24">
       <div className="grid gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-20">
         <div>
-          <p className="micro">Questions</p>
-          <h2 id="faq-title" className="mt-3 max-w-[14ch] text-3xl text-balance sm:text-4xl md:text-[44px]">
+          <h2 id="faq-title" className="max-w-[14ch] text-3xl text-balance sm:text-4xl md:text-[44px]">
             Straight answers.
           </h2>
         </div>
@@ -62,13 +61,13 @@ export function FaqBand() {
                     aria-expanded={isOpen}
                     aria-controls={panel}
                     onClick={() => setOpen(isOpen ? null : i)}
-                    className="group flex min-h-[64px] w-full items-center justify-between gap-6 py-4 text-left text-lg font-semibold tracking-[-0.01em] transition-colors duration-150 hover:text-brand"
+                    className="group flex min-h-[64px] w-full items-center justify-between gap-6 py-4 text-left text-lg font-semibold tracking-[-0.01em] transition-colors duration-150 hover:text-ink"
                   >
                     <span className="text-balance">{item.q}</span>
                     <Plus
                       size={20}
                       aria-hidden="true"
-                      className={`shrink-0 text-muted transition-transform duration-200 ease-out group-hover:text-brand ${isOpen ? 'rotate-45' : ''}`}
+                      className={`shrink-0 text-muted transition-transform duration-200 ease-out group-hover:text-ink ${isOpen ? 'rotate-45' : ''}`}
                     />
                   </button>
                 </h3>

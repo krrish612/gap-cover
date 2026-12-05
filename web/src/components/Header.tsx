@@ -13,15 +13,15 @@ export function Header() {
   const pathname = usePathname();
   const go = useGo();
   const activeHref = NAV_LINKS.find((l) => isCurrent(pathname, l.href))?.href ?? null;
-  const { container: navRef, indicator: navBar } = useSlideIndicator<HTMLElement>(activeHref, 14);
+  const { container: navRef, indicator: navBar } = useSlideIndicator<HTMLElement>(activeHref, 16);
   return (
     <header className="site-header sticky top-0 z-30 border-b border-line bg-bg">
       <div className="mx-auto grid h-16 max-w-[1160px] grid-cols-[auto_1fr_auto] items-center gap-3 px-4 sm:px-6">
-        <Link href="/" className="-ml-1 inline-flex min-h-[44px] items-center gap-2.5 pr-2 text-ink">
+        <Link href="/" className="-ml-1 inline-flex min-h-[44px] items-center gap-2 pr-2 text-ink">
           <svg width="26" height="18" viewBox="0 0 26 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true">
             <path d="M1 1v16M1 9h7M18 9h7M25 1v16" />
           </svg>
-          <span className="wordmark text-[17px] font-extrabold tracking-[-0.03em]">Gap Cover</span>
+          <span className="wordmark text-[18px] font-bold tracking-[-0.02em]">Gap Cover</span>
         </Link>
 
         <nav ref={navRef} aria-label="Main" data-slide className="relative hidden justify-center gap-1 md:flex">
@@ -38,7 +38,7 @@ export function Header() {
                   go(link.href, true);
                 }}
                 aria-current={current ? 'page' : undefined}
-                className={`relative flex min-h-[44px] items-center whitespace-nowrap px-3.5 text-sm font-semibold transition-colors duration-150 ${
+                className={`relative flex min-h-[44px] items-center whitespace-nowrap px-4 text-sm font-semibold transition-colors duration-150 ${
                   current ? 'text-ink' : 'text-muted hover:text-ink'
                 }`}
               >

@@ -16,10 +16,10 @@ Dark Arbitrum protocol: Morpho for restraint, Hyperliquid for density, Linear fo
 
 - Surfaces: canvas `#080A0F`, elevated trading surfaces `#10131B`, hover `#161B26`. Borders `rgba(255,255,255,0.08)`, `0.16` on hover.
 - Text: `#F4F6FA` primary, `#8E98A8` secondary, `#5A6475` muted.
-- Accent: cobalt `#3B82F6` (hover `#2563EB`) on primary actions only (Get Started, Connect, Buy Cover).
+- Accent: cobalt `#3B82F6` (hover `#2563EB`) is the one bright colour: the primary action (Get Started, Buy Cover) and the strike line in the landing stage. Connect, nav and focus rings are neutral.
 - Meaning: emerald `#10B981` for YES, upside and safe; rose `#F43F5E` for NO, downside and liquidation; each with a 12% tint for badges and fills. Amber `#F59E0B` only for the testnet strip.
 - The testnet strip ("Testnet Prototype · Play pUSDG only · Not real money") sits on top of every route with a thin amber top rule.
-- The `/` hero is a full-bleed WebGL scene (raw `three`, `#07090E`): price ribbon, oracle-blackout monolith, crimson strike plane, HUD tags. It is the one place with atmosphere, light and depth. Elsewhere: no neon glow, no glassmorphism, no gradients, no default browser inputs.
+- The `/` hero is a flat, interactive SVG stage (Friday close, blackout, Monday open, strike). No WebGL, no glow, no gradient, no pills, no tiny all-caps labels. Fonts: Space Grotesk headings, Instrument Sans text, JetBrains Mono figures; never Inter.
 - Tickers are monogram badges with an asset-coloured ring (NVDA green, AAPL silver, SPY blue). Icons are `lucide-react`.
 - `/markets` is an above-the-fold terminal: a ~90px header (title, live countdown, mint or connect), a single 44px collapsible quickstart strip, and the open-markets matrix with strike odds bars and live depth ("240 for sale" or "Post first offer"). No hero, no big step cards.
 - Every number on screen comes from chain state. The local preview is filled by `script/SeedLocalPreview.s.sol`, never by fake UI values.

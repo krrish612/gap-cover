@@ -24,7 +24,6 @@
     "next": "14.2.35",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "three": "^0.187.0",
     "viem": "2.58.8",
     "wagmi": "2.19.5"
   },
@@ -33,7 +32,6 @@
     "@types/node": "24.19.4",
     "@types/react": "18.3.28",
     "@types/react-dom": "18.3.7",
-    "@types/three": "^0.187.0",
     "autoprefixer": "10.4.21",
     "eslint": "8.57.1",
     "eslint-config-next": "14.2.35",

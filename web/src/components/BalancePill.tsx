@@ -29,9 +29,9 @@ export function BalancePill() {
   const busy = tx.state.status === 'wallet' || tx.state.status === 'pending';
   return (
     <div className="balance flex items-stretch overflow-hidden rounded-md border border-line-strong bg-surface" aria-label="Wallet balance">
-      <span className="flex min-h-[44px] items-center gap-1.5 px-3 text-sm" title="Your play pUSDG">
+      <span className="flex min-h-[44px] items-center gap-2 px-3 text-sm" title="Your play pUSDG">
         <span className="num font-semibold">{wallet.data ? formatPusdg((wallet.data.pusdg / 10_000n) * 10_000n) : '…'}</span>
-        <span className="micro hidden sm:inline">pUSDG</span>
+        <span className="hidden text-xs text-muted sm:inline">pUSDG</span>
       </span>
       <span className="sr-only" aria-live="polite">
         {wallet.data ? `Balance ${formatPusdg(wallet.data.pusdg)} pUSDG` : ''}

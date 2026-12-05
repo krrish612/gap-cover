@@ -20,7 +20,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
         <RainbowKitProvider
-          theme={darkTheme({ accentColor: '#3b82f6', accentColorForeground: '#ffffff', borderRadius: 'small', overlayBlur: 'none' })}
+          theme={darkTheme({ accentColor: '#232a38', accentColorForeground: '#f4f6fa', borderRadius: 'small', overlayBlur: 'none' })}
           modalSize="compact"
         >
           <ToastProvider>{children}</ToastProvider>
