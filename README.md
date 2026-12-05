@@ -14,6 +14,12 @@ lets people trade YES and NO tokens on how far Monday's first price lands from F
 buy that cover against a Monday-morning liquidation. The full specification is in
 [`gap-cover-build-spec.md`](gap-cover-build-spec.md).
 
+**Try it:** open the [live app](https://gap-cover-iota.vercel.app), connect a wallet on Robinhood
+Chain Testnet, mint play pUSDG from the faucet button, and pick a strike on `/markets`. The
+"Closes in" chip on that page opens the market window: when each weekend closes and what happens
+after. You need no real funds. Get testnet gas from the
+[faucet](https://faucet.testnet.chain.robinhood.com).
+
 ## Live deployment: Robinhood Chain Testnet
 
 Chain ID **46630**, RPC `https://rpc.testnet.chain.robinhood.com`, explorer
@@ -64,7 +70,9 @@ history gives **69 measured weekends**: 23 per stock, from 26 June to 1 December
 
 - **O-01 (can a feed publish while the market is closed?):** the 24/5 feeds published nothing
   during **23 of 23** weekends. The 24/7 NVDA feed published mid-weekend in **4 of 4** weekends
-  checked. So only 24/5 feeds are safe for v0, and a 24/7 feed must never be listed.
+  checked, which would settle a market early. So only 24/5 feeds are safe for v0, and a 24/7 feed
+  must never be listed. `GapMarket.addAsset` accepts any 8-decimal feed, so this is a rule for
+  whoever calls it; the contract must check a feed's schedule on-chain before any mainnet use.
 - **Gap sizes:** the median absolute gap was 0.52% for NVDA, 0.23% for AAPL and 0.26% for SPY.
   The largest was 2.68%. 3 of 69 weekends reached 2% and none reached 5%.
 - 23 weekends per stock says little about rare large gaps. This is context for the odds, not a
@@ -109,16 +117,6 @@ accepts any 8-decimal feed (so using only 24/5 feeds is a rule for whoever lists
 - Real Chainlink 24/5 feeds on a live network, and real collateral instead of pUSDG.
 - A keeper that runs on a schedule, with alerts.
 - More stocks and strikes, and an upgrade to a patched Next.js before wide hosting.
-
-## O-01: use 24/5 feeds only
-
-Finding O-01 asks whether a feed can publish while the market is closed, which would let
-a weekend settle early. Measured on 23 weekends (26 June to 1 December 2026): the 24/5
-feeds for NVDA, AAPL and SPY published nothing during any weekend, so they are safe for v0.
-The "(24/7)" NVDA feed published during all 4 weekends measured, so **never list a 24/7 feed**.
-`GapMarket.addAsset` accepts any feed with 8 decimals, so this is a rule for whoever calls it.
-The contract must be hardened (for example by checking the feed's publishing schedule
-on-chain) before any mainnet use.
 
 ## Layout
 
@@ -248,7 +246,7 @@ Known limits of the apps, accepted for v0:
 - Web dependency advisories: `web/` uses Next.js 14, as the spec requires, and `npm audit`
   reports advisories that are fixed only in Next 15.5+. They concern self-hosted server features
   (image optimizer, middleware, rewrites, Server Component DoS) that this client-side test app
-  does not use. Upgrade to a patched Next before hosting it publicly. `keeper/` and `data/` audit clean.
+  does not use. The app is now hosted, so upgrade to a patched Next before wide use. `keeper/` and `data/` audit clean.
 
 ## Run the keeper
 
@@ -326,7 +324,7 @@ npm run dev          # http://localhost:3000
 | Page | What it does |
 |---|---|
 | `/` | The landing page: what Gap Cover is, an interactive weekend stage, the measured weekends and a FAQ; **Get Started** goes to `/markets` |
-| `/markets` | Each stock's open weekend with a strike ladder and a probability bar per strike; play pUSDG faucet; **Settle** once trading has closed, with the days left before anyone can void |
+| `/markets` | Each stock's open weekend with a strike ladder and a probability bar per strike; play pUSDG faucet; **Settle** once trading has closed, with the days left before anyone can void; the **Closes in** chip opens the market window (close times per stock and the settle and void steps) |
 | `/market/[id]` | One strike: odds, YES and NO order books with depth bars, and a Buy / Sell / Mint-Burn / My offers card showing the cost and fee split (cancel works at any time, with Undo) |
 | `/protect` | Loan, collateral and liquidation limit give the drop that liquidates you on a gauge, the strike and contracts to buy, a fill preview, then Buy cover and Link to loan |
 | `/settled` | Past weekends: gap badge, which side paid per strike, a banner to **Claim** everything redeemable, and per-token **Redeem** |
@@ -338,10 +336,11 @@ play-money notice, and phones get a bottom navigation bar.
 Setup notes:
 
 - The app reads `web/src/config/deployments.json`, which `Deploy.s.sol` writes on `--broadcast`.
-  The committed file is a placeholder (`{"chainId": 0}`) and the app then says "Not deployed yet".
-  The file is read when the app is built: after a deploy, restart `npm run dev` or run
-  `npm run build` again. Commit it only for the shared test deployment, never a local anvil one
-  (`git checkout web/src/config/deployments.json` puts the placeholder back).
+  The committed file is the shared Robinhood Chain Testnet deployment (chain 46630), so a fresh
+  clone works as is. With `{"chainId": 0}` the app says "Not deployed yet". The file is read when
+  the app is built: after a deploy, restart `npm run dev` or run `npm run build` again. Never
+  commit a local anvil deployment (`git checkout web/src/config/deployments.json` restores the
+  shared one).
 - Networks: Robinhood Chain Testnet (46630), Arbitrum Sepolia (421614) and a local anvil (31337,
   `NEXT_PUBLIC_ANVIL_RPC` changes its address).
 - `NEXT_PUBLIC_WC_PROJECT_ID` is optional. Without it only browser wallets are offered.
