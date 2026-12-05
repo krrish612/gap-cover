@@ -12,7 +12,7 @@ Traders and people curious about weekend gap risk, working at a desk, mostly in 
 Operate. Scanability and consistency beat expression. The brand lives in the details.
 
 ## Look (from the brief)
-Dark Arbitrum protocol: Morpho for restraint, Hyperliquid for density, Linear for craft. A terminal, not a form.
+Monochrome dark Arbitrum protocol: Morpho for restraint, Hyperliquid for density, Linear for craft. A terminal, not a form. Neutral charcoal surfaces and ink text; cobalt is the one bright colour, and emerald and rose appear only as YES and NO.
 
 - Surfaces: canvas `#080A0F`, elevated trading surfaces `#10131B`, hover `#161B26`. Borders `rgba(255,255,255,0.08)`, `0.16` on hover.
 - Text: `#F4F6FA` primary, `#8E98A8` secondary, `#5A6475` muted.
@@ -23,6 +23,9 @@ Dark Arbitrum protocol: Morpho for restraint, Hyperliquid for density, Linear fo
 - Tickers are monogram badges with an asset-coloured ring (NVDA green, AAPL silver, SPY blue). Icons are `lucide-react`.
 - `/markets` is an above-the-fold terminal: a ~90px header (title, live countdown, mint or connect), a single 44px collapsible quickstart strip, and the open-markets matrix with strike odds bars and live depth ("240 for sale" or "Post first offer"). No hero, no big step cards.
 - Every number on screen comes from chain state. The local preview is filled by `script/SeedLocalPreview.s.sol`, never by fake UI values.
+
+## Flow
+`/` explains the product in five parts: a hero with the interactive Friday, blackout and Monday stage; what Gap Cover is, with the measured weekends; what it does; a FAQ; and a close. Its one main action, **Get Started**, goes to `/markets`, the live terminal. From there a strike opens `/market/[id]`, a loan opens `/protect`, and finished weekends are on `/settled`. The header's Connect button is deliberately quieter than Get Started.
 
 ## Rules that must hold
 - The play-money and testnet warning is visible on every page.

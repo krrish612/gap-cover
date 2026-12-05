@@ -1,24 +1,114 @@
 # Gap Cover
 
-> **Test-network prototype. Play money only.**
+> **Testnet Prototype · Play `pUSDG` only · Not real money**
+>
+> Live app: **VERCEL_URL_SLOT** (Vercel, production)
+>
 > This project runs on a test network with play tokens that have no value.
 > It has not been audited or legally reviewed. Do not use it with real money.
 
-Weekend gap cover markets for tokenized stocks. The full specification is in
+Weekend gap cover markets for tokenized stocks. Tokenized stocks trade 24 hours a day, 5 days a
+week, and their Chainlink price feeds go silent from Friday evening to Sunday night. Gap Cover
+lets people trade YES and NO tokens on how far Monday's first price lands from Friday's close
+(fixed strikes at -10%, -5%, -2%, +2% and +5%), and lets a borrower with a stock-backed loan
+buy that cover against a Monday-morning liquidation. The full specification is in
 [`gap-cover-build-spec.md`](gap-cover-build-spec.md).
 
-## Status
+## Live deployment: Robinhood Chain Testnet
 
-Mock contracts and `GapMarket` are written, with unit, fuzz, invariant and scenario
-tests (`forge test -vv`, `forge coverage`). An internal security review is in
-`test/GapMarket.audit.t.sol`; it is not an independent audit. Deploy and simulation scripts
-and the keeper are written and tested locally. The gap measurement script has been run on
-real mainnet feeds, read-only. The web app (`web/`) is written and has been driven end to
-end against a local `anvil` node.
+Chain ID **46630**, RPC `https://rpc.testnet.chain.robinhood.com`, explorer
+<https://explorer.testnet.chain.robinhood.com>. Deployed by `script/Deploy.s.sol` on 2026-12-05.
 
-**Not done yet:** nothing has been deployed to a live test network, so there is no live
-deployment and no live weekend run. Both need two funded test wallets (see
-[Deploy to a test network](#deploy-to-a-test-network)).
+| Contract | Address |
+|---|---|
+| `GapMarket` | [`0x9eD0b7eb3e49D187d319dF849C598F9857e9F6F2`](https://explorer.testnet.chain.robinhood.com/address/0x9eD0b7eb3e49D187d319dF849C598F9857e9F6F2) |
+| `MockUSDG` (pUSDG, a free faucet token) | [`0x7d89a49Dd39CFE55Ad72215AAd43253d615216f1`](https://explorer.testnet.chain.robinhood.com/address/0x7d89a49Dd39CFE55Ad72215AAd43253d615216f1) |
+| `MockPriceFeed` NVDA | [`0x792863e758d6662B8186cCF25a02787a5A87F1E4`](https://explorer.testnet.chain.robinhood.com/address/0x792863e758d6662B8186cCF25a02787a5A87F1E4) |
+| `MockPriceFeed` AAPL | [`0x10edAA30F40C5D9A2eF1f110770176821fEe292c`](https://explorer.testnet.chain.robinhood.com/address/0x10edAA30F40C5D9A2eF1f110770176821fEe292c) |
+| `MockPriceFeed` SPY | [`0xE9889E7df2ffD1159B0038647b442c45C5BC6Fa2`](https://explorer.testnet.chain.robinhood.com/address/0xE9889E7df2ffD1159B0038647b442c45C5BC6Fa2) |
+
+Deployment transactions: `MockUSDG` [`0x019f89db…baa910`](https://explorer.testnet.chain.robinhood.com/tx/0x019f89dbfa134e8b7b324c6abd55c8b2e9c3b341cf168f0478123d8458baa910),
+`GapMarket` [`0x81dc8c3d…df9eb6`](https://explorer.testnet.chain.robinhood.com/tx/0x81dc8c3dd9751d35a65143cd1736e80c750e2c213ef40d0eb05b6af26ddf9eb6).
+
+The feeds are mocks that this project's owner pushes prices into: the testnet has no stock feeds,
+so the on-chain weekend is a rehearsal of the contract, not a market with real prices.
+
+### A full weekend, run on the live chain
+
+`script/SimulateWeekend.s.sol` plays Friday, waits out the trading window, then plays Monday.
+All transactions succeeded and are on the explorer.
+
+| Step | What happened | Transaction |
+|---|---|---|
+| Friday | NVDA weekend opened (reference 180.00) | [`0xfb0540e0…c68525`](https://explorer.testnet.chain.robinhood.com/tx/0xfb0540e09939c4bffdb3bf8154fe83cae5ba3640bea215477e453a8aebc68525) |
+| Friday | AAPL weekend opened (230.00) | [`0xd3948a01…d86bf5`](https://explorer.testnet.chain.robinhood.com/tx/0xd3948a01da88c9a21f879b32b2401d6b33214a7846c1511e005e308c67d86bf5) |
+| Friday | SPY weekend opened (600.00) | [`0x8928fd37…f45362`](https://explorer.testnet.chain.robinhood.com/tx/0x8928fd37e07875a8ea70c5de613c4a6cc59c36038e98f02e5fdf9a33aaf45362) |
+| Friday | Underwriter's down-5% offer on NVDA filled (odds 12%) | [`0xc6d97e80…f984b0`](https://explorer.testnet.chain.robinhood.com/tx/0xc6d97e804ae518b80bb0ab69920a0427ad0952988b36b9c0068e0f60a5f984b0) |
+| Monday | NVDA settled, down 8%: the down-5% and down-2% strikes paid YES | [`0xe4c85ad5…54cdf8`](https://explorer.testnet.chain.robinhood.com/tx/0xe4c85ad56438cccf8f6758a28b42839d1a3eb89ebeccfc01ca27a531c654cdf8) |
+| Monday | AAPL settled, up 1% | [`0x38b4a72f…b4b342`](https://explorer.testnet.chain.robinhood.com/tx/0x38b4a72fbd14335b0a277485e1e20e9bc6714707fb598b2067f62c315ab4b342) |
+| Monday | SPY settled, down 2% | [`0xea8451f6…68e0c1`](https://explorer.testnet.chain.robinhood.com/tx/0xea8451f657c8ca47d6e88ddd03c856c088f563e3b5d82c2a455dd77abb68e0c1) |
+
+A second Friday was then opened with a 36-hour trading window, so `/markets` shows live open
+weekends next to the settled one on `/settled`: openings
+[`0x49d587dd…bb0503`](https://explorer.testnet.chain.robinhood.com/tx/0x49d587dd07a0ee3b512ab6e0586b5fde4bd5d1510543034123e78bb125bb0503) (NVDA),
+[`0x223119a7…919dc2`](https://explorer.testnet.chain.robinhood.com/tx/0x223119a72bcf4851cfe3094f061d92498d4fdf530e20f0c3e18f20ce30919dc2) (AAPL),
+[`0x0d317499…463232`](https://explorer.testnet.chain.robinhood.com/tx/0x0d317499d811e0c947b7c35ddf4a926b257c14942ee1877aa0c9eb1ebe463232) (SPY), fill
+[`0x4f01f059…9f3f25`](https://explorer.testnet.chain.robinhood.com/tx/0x4f01f0598d5cfceb80a0e7237db327a8d9a43234fbf132904697cdd4259f3f25). That trading window
+ends on 2026-12-07 at about 07:00 UTC. After it ends, run `monday()` and then `friday()` again
+(see [Simulate a weekend](#simulate-a-weekend)) to open a new one.
+
+## What was measured: real weekends on Arbitrum One's Chainlink feeds
+
+The data script (`data/`) read the real 24/5 Chainlink feeds for NVDA, AAPL and SPY. Their
+history gives **69 measured weekends**: 23 per stock, from 26 June to 1 December 2026.
+
+- **O-01 (can a feed publish while the market is closed?):** the 24/5 feeds published nothing
+  during **23 of 23** weekends. The 24/7 NVDA feed published mid-weekend in **4 of 4** weekends
+  checked. So only 24/5 feeds are safe for v0, and a 24/7 feed must never be listed.
+- **Gap sizes:** the median absolute gap was 0.52% for NVDA, 0.23% for AAPL and 0.26% for SPY.
+  The largest was 2.68%. 3 of 69 weekends reached 2% and none reached 5%.
+- 23 weekends per stock says little about rare large gaps. This is context for the odds, not a
+  forecast.
+
+## Architecture
+
+- **`GapMarket`** (`contracts/`): one ERC-1155 contract. For each stock and weekend it creates one
+  binary market per strike. A set (1 YES + 1 NO) costs 1 pUSDG to mint and to burn. Sellers post
+  offers, buyers fill them, and a fee fixed at posting time (default 1%, at most 3%) comes from the
+  seller's side. Anyone can `settle` with the first Chainlink round at or after the close.
+  `voidWeekend` is the fallback: after 7 days if the feed was quiet, after 14 days regardless, and
+  a voided weekend pays 0.50 pUSDG per token.
+- **`keeper/`:** a TypeScript bot that opens weekends after Friday 20:00 New York time, settles
+  them, and voids expired ones.
+- **`data/`:** the TypeScript script that measured the weekends above.
+- **`web/`:** a Next.js 14 app (wagmi, viem, RainbowKit, GSAP). `/` explains the product and links
+  to `/markets` (open weekends and strike odds), `/market/[id]` (order book and trade), `/protect`
+  (cover for a loan) and `/settled` (results and redemption). Every number comes from chain state.
+- **`script/`:** Foundry scripts to deploy, simulate a weekend and seed a local preview.
+
+## Tests
+
+Four suites, all green on the committed tree:
+
+| Suite | Command | Result |
+|---|---|---|
+| Contracts (Foundry: unit, fuzz, invariant, scenario, audit review) | `forge test` | 200 passed, 0 failed, 3 skipped |
+| Keeper | `npm --prefix keeper run check` | 207 tests, types and lint clean |
+| Data | `npm --prefix data run check` | 90 tests, types and lint clean |
+| Web | `npm --prefix web run check` and `npm --prefix web run build` | 88 tests, types, lint and build clean |
+
+## Scope of v0, and what comes next
+
+**v0 is a test-network prototype.** It has not been audited, the price feeds on the live
+deployment are mocks, pUSDG is a free faucet token, only three stocks are listed, and the contract
+accepts any 8-decimal feed (so using only 24/5 feeds is a rule for whoever lists an asset).
+
+**v1 roadmap**
+- Check a feed's publishing schedule on-chain, so a 24/7 feed cannot be listed (O-01).
+- An independent audit and a legal review before any real funds.
+- Real Chainlink 24/5 feeds on a live network, and real collateral instead of pUSDG.
+- A keeper that runs on a schedule, with alerts.
+- More stocks and strikes, and an upgrade to a patched Next.js before wide hosting.
 
 ## O-01: use 24/5 feeds only
 
@@ -235,7 +325,8 @@ npm run dev          # http://localhost:3000
 
 | Page | What it does |
 |---|---|
-| `/` Markets | Each stock's open weekend with a strike ladder and a probability bar per strike; play pUSDG faucet; **Settle** once trading has closed, with the days left before anyone can void |
+| `/` | The landing page: what Gap Cover is, an interactive weekend stage, the measured weekends and a FAQ; **Get Started** goes to `/markets` |
+| `/markets` | Each stock's open weekend with a strike ladder and a probability bar per strike; play pUSDG faucet; **Settle** once trading has closed, with the days left before anyone can void |
 | `/market/[id]` | One strike: odds, YES and NO order books with depth bars, and a Buy / Sell / Mint-Burn / My offers card showing the cost and fee split (cancel works at any time, with Undo) |
 | `/protect` | Loan, collateral and liquidation limit give the drop that liquidates you on a gauge, the strike and contracts to buy, a fill preview, then Buy cover and Link to loan |
 | `/settled` | Past weekends: gap badge, which side paid per strike, a banner to **Claim** everything redeemable, and per-token **Redeem** |

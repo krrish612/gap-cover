@@ -23,9 +23,15 @@ describe('parseDeployment', () => {
     expect(parseDeployment({ chainId: 1.5, gapMarket: market, collateral: usdg })).toBeNull();
     expect(parseDeployment({ chainId: 1, gapMarket: market })).toBeNull();
   });
-  it('gives no deployment on any chain while the placeholder is committed', () => {
-    expect(deploymentChainId).toBeNull();
-    expect(getDeployment(46630)).toBeNull();
+  it('commits the shared Robinhood Chain Testnet deployment, never a local anvil one', () => {
+    // A fresh clone and a production build read this file, so it must point at the live testnet.
+    expect(deploymentChainId).toBe(46630);
+    const live = getDeployment(46630);
+    expect(live).not.toBeNull();
+    expect(live?.gapMarket).toMatch(/^0x[0-9a-fA-F]{40}$/);
+    expect(live?.collateral).toMatch(/^0x[0-9a-fA-F]{40}$/);
+    expect(getDeployment(31337)).toBeNull();
+    expect(getDeployment(421614)).toBeNull();
   });
 });
 
