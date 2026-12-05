@@ -1,7 +1,7 @@
 'use client';
 
 import { ConnectButton } from '@rainbow-me/rainbowkit';
-import { Clock, Droplets, Wallet } from 'lucide-react';
+import { Droplets, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, type ReactNode } from 'react';
 import { Status } from '@/config/abi';
@@ -15,31 +15,9 @@ import { HistoricalGap } from './HistoricalGap';
 import { Quickstart } from './Quickstart';
 import { SettleAction } from './SettleAction';
 import { IconSpinner } from './icons';
+import { MarketWindow } from './MarketWindow';
 import { TickerBadge } from './TickerBadge';
-import { CardSkeletons, Countdown, CountdownPill, EmptyState, OddsBar, TxStatus } from './ui';
-
-/** The closest trading close across open weekends, as a pill. */
-function ClosePill() {
-  const { data } = useGapData();
-  const now = useChainNow();
-  const live = (data?.weekends ?? []).filter((w) => w.status === Status.Open && (now === 0 || now < Number(w.closeTime)));
-  const next = live.reduce<WeekendInfo | null>((a, w) => (a === null || w.closeTime < a.closeTime ? w : a), null);
-  return (
-    <p className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-line-strong bg-surface px-3 text-sm">
-      <Clock size={15} className="text-muted" aria-hidden="true" />
-      {next ? (
-        <>
-          <span className="text-muted">Closes in</span>
-          <span className="num font-semibold">
-            <Countdown closeTime={next.closeTime} now={now} />
-          </span>
-        </>
-      ) : (
-        <span className="text-muted">No open weekend</span>
-      )}
-    </p>
-  );
-}
+import { CardSkeletons, CountdownPill, EmptyState, OddsBar, TxStatus } from './ui';
 
 /** One primary action: connect when there is no wallet, else the play-money faucet. */
 function TerminalAction() {
@@ -232,7 +210,7 @@ export function MarketsView() {
           <p className="mt-1 text-sm text-muted">Trade the size of the weekend gap. Settles from the first price after the close.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ClosePill />
+          <MarketWindow />
           <TerminalAction />
         </div>
       </header>
