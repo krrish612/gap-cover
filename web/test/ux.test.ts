@@ -3,7 +3,7 @@ import { filterCommands, type Command } from '@/lib/commands';
 import { createUndoQueue } from '@/lib/undo-queue';
 
 const commands: Command[] = [
-  { id: 'home', label: 'Markets', hint: 'G then M', href: '/' },
+  { id: 'home', label: 'Markets', hint: 'G then M', href: '/markets' },
   { id: 'protect', label: 'Protect my loan', hint: 'G then P', href: '/protect' },
   { id: 'settled', label: 'Settled weekends', hint: 'G then S', href: '/settled' },
   { id: 'm7', label: 'NVDA: Opens 5% or more lower', href: '/market/7' },

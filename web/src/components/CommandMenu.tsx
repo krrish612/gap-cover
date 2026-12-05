@@ -10,11 +10,11 @@ import { strikeLabel } from '@/lib/format';
 export const OPEN_MENU_EVENT = 'gap:open-menu';
 
 const PAGES: Command[] = [
-  { id: 'home', label: 'Markets', hint: 'G then M', href: '/' },
+  { id: 'home', label: 'Markets', hint: 'G then M', href: '/markets' },
   { id: 'protect', label: 'Protect my loan', hint: 'G then P', href: '/protect' },
   { id: 'settled', label: 'Settled weekends', hint: 'G then S', href: '/settled' },
 ];
-const GO_KEYS: Record<string, string> = { m: '/', p: '/protect', s: '/settled' };
+const GO_KEYS: Record<string, string> = { m: '/markets', p: '/protect', s: '/settled' };
 const SWIPE_CLOSE_PX = 90;
 
 /** Moves to a page with a cross-fade where the browser supports it. */

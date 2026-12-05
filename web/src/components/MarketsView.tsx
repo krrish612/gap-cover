@@ -1,12 +1,16 @@
 'use client';
 
 import Link from 'next/link';
+import { useRef, type ReactNode } from 'react';
 import { Status } from '@/config/abi';
 import { useChainNow } from '@/hooks/useDeployment';
 import { useGapData, type AssetInfo, type WeekendInfo } from '@/hooks/useGapData';
 import { formatPrice, strikeLabel, strikeShort } from '@/lib/format';
+import { gsap, useGSAP } from '@/lib/motion';
 import { DeploymentGate } from './DeploymentGate';
 import { Faucet } from './Faucet';
+import { HistoricalGap } from './HistoricalGap';
+import { Quickstart } from './Quickstart';
 import { SettleAction } from './SettleAction';
 import { CardSkeletons, Countdown, CountdownPill, EmptyState, OddsBadge, OddsBar } from './ui';
 
@@ -61,12 +65,13 @@ function MatrixRow({ asset, weekend, now }: { asset: AssetInfo; weekend: Weekend
   const closed = now !== 0 && now >= Number(weekend.closeTime);
   const markets = [...weekend.markets].sort((a, b) => a.strikeBps - b.strikeBps);
   return (
-    <article className="grid gap-5 py-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-10" aria-labelledby={`asset-${asset.id}`}>
+    <article data-row className="grid gap-5 py-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-10" aria-labelledby={`asset-${asset.id}`}>
       <div className="flex items-end justify-between gap-4 lg:block">
         <div>
           <h3 id={`asset-${asset.id}`} className="text-3xl sm:text-4xl">
             {asset.symbol}
           </h3>
+          <HistoricalGap symbol={asset.symbol} className="mt-2" />
           <p className="mt-3">
             <span className="micro">Friday close</span>
             <span className="num mt-0.5 block text-2xl font-semibold tracking-[-0.03em]">{formatPrice(weekend.refPrice)}</span>
@@ -107,6 +112,33 @@ function MatrixRow({ asset, weekend, now }: { asset: AssetInfo; weekend: Weekend
   );
 }
 
+/** The rows rise into place once, when the market data first arrives. The first row leads and travels furthest. */
+function Rows({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.from('[data-row]', {
+          autoAlpha: 0,
+          y: (i: number) => (i === 0 ? 12 : 7),
+          duration: (i: number) => (i === 0 ? 0.34 : 0.28),
+          ease: 'power3.out',
+          stagger: 0.06,
+          clearProps: 'transform,opacity,visibility',
+        });
+      });
+      return () => mm.revert();
+    },
+    { scope: ref },
+  );
+  return (
+    <div ref={ref} className="divide-y divide-line border-y border-line">
+      {children}
+    </div>
+  );
+}
+
 function Matrix() {
   const { data, isLoading, error } = useGapData();
   const now = useChainNow();
@@ -124,7 +156,7 @@ function Matrix() {
   }
 
   return (
-    <div className="divide-y divide-line border-y border-line">
+    <Rows>
       {data.assets
         .filter((a) => a.active)
         .map((asset) => (
@@ -135,11 +167,11 @@ function Matrix() {
             now={now}
           />
         ))}
-    </div>
+    </Rows>
   );
 }
 
-export function HomeView() {
+export function MarketsView() {
   return (
     <div className="space-y-10 md:space-y-12">
       <section aria-labelledby="masthead" className="grid gap-8 md:grid-cols-[minmax(0,1fr)_auto] md:items-end md:gap-16">
@@ -157,6 +189,8 @@ export function HomeView() {
           <Faucet />
         </div>
       </section>
+
+      <Quickstart />
 
       <ProofStrip />
 

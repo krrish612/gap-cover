@@ -2,14 +2,18 @@
 
 import { ConnectButton } from '@rainbow-me/rainbowkit';
 import Link from 'next/link';
+import type { RefObject } from 'react';
 import { usePathname } from 'next/navigation';
 import { BalancePill } from './BalancePill';
 import { CommandMenu, useGo } from './CommandMenu';
+import { useSlideIndicator } from '@/lib/useSlideIndicator';
 import { NAV_LINKS, isCurrent } from './nav';
 
 export function Header() {
   const pathname = usePathname();
   const go = useGo();
+  const activeHref = NAV_LINKS.find((l) => isCurrent(pathname, l.href))?.href ?? null;
+  const { container: navRef, indicator: navBar } = useSlideIndicator<HTMLElement>(activeHref, 14);
   return (
     <header className="site-header sticky top-0 z-30 border-b border-line bg-surface">
       <div className="mx-auto grid h-16 max-w-[1160px] grid-cols-[auto_1fr_auto] items-center gap-3 px-4 sm:px-6">
@@ -20,7 +24,7 @@ export function Header() {
           <span className="wordmark text-[17px] font-extrabold tracking-[-0.03em]">Gap Cover</span>
         </Link>
 
-        <nav aria-label="Main" className="hidden justify-center gap-1 md:flex">
+        <nav ref={navRef} aria-label="Main" data-slide className="relative hidden justify-center gap-1 md:flex">
           {NAV_LINKS.map((link) => {
             const current = isCurrent(pathname, link.href);
             return (
@@ -34,14 +38,15 @@ export function Header() {
                   go(link.href, true);
                 }}
                 aria-current={current ? 'page' : undefined}
-                className={`relative flex min-h-[44px] items-center whitespace-nowrap px-3.5 text-sm font-semibold transition-colors duration-150 after:absolute after:inset-x-3.5 after:bottom-[-11px] after:h-0.5 after:transition-colors after:duration-150 ${
-                  current ? 'text-ink after:bg-ink' : 'text-muted after:bg-transparent hover:text-ink'
+                className={`relative flex min-h-[44px] items-center whitespace-nowrap px-3.5 text-sm font-semibold transition-colors duration-150 ${
+                  current ? 'text-ink' : 'text-muted hover:text-ink'
                 }`}
               >
                 {link.label}
               </Link>
             );
           })}
+          <i ref={navBar as RefObject<HTMLElement>} className="slide-bar" aria-hidden="true" />
         </nav>
 
         <div className="col-start-3 ml-auto flex items-center gap-2 md:col-start-auto">

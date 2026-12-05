@@ -253,16 +253,29 @@ On the test network, use `MockPriceFeed`. A `script/simulate-weekend` command pu
 
 ## 6. Web app (`web/`)
 
-| Page | Shows | Actions |
-|---|---|---|
-| **Home** | Each asset's open weekend: Friday price, time until trading closes, every strike with its odds | Connect wallet; get play pUSDG from the faucet |
-| **Market** | One strike: odds, order book, your YES and NO balances | Mint a set; sell (post an offer); buy (fill an offer); cancel your offers |
-| **Protect my loan** | A calculator: loan size, collateral, liquidation limit → the drop that liquidates you → the strike and number of contracts to buy | Buy the suggested contracts; link them to a loan reference |
-| **Settled** | Past weekends: gap, which markets paid out | Redeem winning tokens |
+Routes. The landing page is the front door; the app lives under `/markets`.
 
-Rules: show prices as percentages ("12% chance"); show "no odds yet" when odds are 0; show the play-money warning on every page; nothing should mention real money.
+| Route | Page | Shows | Actions |
+|---|---|---|---|
+| `/` | **Landing** | What the weekend gap is, in an interactive "40-hour gap cliff" chart (Friday lock-in, oracle blackout, Sunday open, strike lines, YES payout trigger); the three-step mechanism (Friday close lock, weekend order book, first-round settlement proof); the measured gaps and the oracle finding from `data/` (`web/src/lib/historical-gaps.ts`); a live chain status pill | **Start Now** goes to `/markets`; **Protect a Loan** goes to `/protect`. Scenario and strike toggles on the chart change the chart only; they send nothing |
+| `/markets` | **Markets** | Each asset's open weekend: Friday price, time until trading closes, every strike with its odds, the measured historical gap for that stock; a three-step quickstart for visitors with no wallet or no pUSDG | Connect wallet; get play pUSDG from the faucet; **Settle** after close |
+| `/market/[id]` | **Market** | One strike: odds, order book, your YES and NO balances, the measured gap and how often the strike was reached, a payoff simulator | Mint a set; sell (post an offer); buy (fill an offer); cancel your offers |
+| `/protect` | **Protect my loan** | A calculator: loan size, collateral, liquidation limit → the drop that liquidates you → the strike and number of contracts to buy | Buy the suggested contracts; link them to a loan reference |
+| `/settled` | **Settled** | Past weekends: gap, which markets paid out | Redeem winning tokens |
 
-For each open weekend past `closeTime`, the Home page shows a **Settle** action (with the days left before anyone can void it), so winners do not depend on the keeper.
+The header names Markets, Protect Loan and Settled; the logo returns to `/`. `/market/[id]` counts as Markets.
+
+Rules: show prices as percentages ("12% chance"); show "no odds yet" when odds are 0; show the play-money strip ("Testnet Prototype · Play pUSDG only · Not real money") on every page, `/` included; nothing should mention real money.
+
+For each open weekend past `closeTime`, the Markets page shows a **Settle** action (with the days left before anyone can void it), so winners do not depend on the keeper.
+
+**Quickstart.** On `/markets`, a visitor with no wallet connected, or a wallet holding 0 pUSDG, sees three steps: connect a wallet, mint 1,000 play pUSDG (the faucet, inline), then pick a strike or hedge a loan. It is open until the wallet is funded, then collapses to one line the visitor can reopen. It is hidden when no deployment is configured.
+
+**Historical context.** `web/src/lib/historical-gaps.ts` holds the 69 measured weekends (23 each for NVDA, AAPL and SPY, from `data/gaps-*.csv`) and the O-01 finding (24/5 feeds silent in 23 of 23 weekends; the 24/7 feed published mid-weekend in 4 of 4). A test reads the CSVs and fails if the module drifts from them. The app shows only these measured numbers, as context for the odds, and never presents them as a forecast. The landing chart's "Earnings shock" scenario is illustrative and is labelled so.
+
+**Payoff simulator.** In the buy ticket on `/market/[id]`, a slider from -15% to +10% sets a Monday open. For the tokens being bought it shows the open price, whether the side wins, the payout (1.00 pUSDG per winning token, else 0), the net and the return on cost. It uses the contract's own rule (`web/src/lib/payoff.ts`): a strike below zero is hit by a gap at or below it, a strike above zero by a gap at or above it, equal counts. It reads nothing from the chain and sends nothing.
+
+**Motion.** Animation uses GSAP (`gsap`, `@gsap/react`, `ScrollTrigger`) inside `useGSAP`, so it is reverted on unmount. Under `prefers-reduced-motion: reduce` it renders the finished state with no movement. Motion only moves transforms and opacity, and never delays a control the visitor can already use.
 
 ---
 

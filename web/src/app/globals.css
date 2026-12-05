@@ -310,7 +310,44 @@
   }
 
   /* Tabs */
+  .slide-bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    will-change: transform, width;
+  }
+  nav[data-slide] .slide-bar {
+    top: auto;
+    bottom: -11px;
+    height: 2px;
+    background: var(--ink);
+  }
+  /* Until the indicator has been placed, the active link carries its own underline. */
+  nav[data-slide]:not([data-ready]) a[aria-current='page']::after {
+    content: '';
+    position: absolute;
+    inset-inline: 14px;
+    bottom: -11px;
+    height: 2px;
+    background: var(--ink);
+  }
+  .seg .slide-bar {
+    top: 3px;
+    bottom: 3px;
+    border-radius: 6px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .seg[data-ready] .seg-tab[aria-selected='true'],
+  .seg[data-ready] .seg-tab[aria-checked='true'] {
+    background: transparent;
+    box-shadow: none;
+  }
   .seg {
+    position: relative;
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
@@ -320,6 +357,8 @@
     background: var(--elevated);
   }
   .seg-tab {
+    position: relative;
+    z-index: 1;
     min-height: 44px;
     padding: 0 8px;
     border-radius: 6px;
@@ -341,6 +380,99 @@
     .seg-tab:hover {
       color: var(--ink);
     }
+  }
+
+  /* Collapsible region: grid rows animate 0fr to 1fr, so height never needs measuring. */
+  .collapse-grid {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 220ms var(--ease-out);
+  }
+  .collapse-grid[data-open='true'] {
+    grid-template-rows: 1fr;
+  }
+  .collapse-grid:not([data-open='true']) > * {
+    visibility: hidden;
+    transition: visibility 0s 220ms;
+  }
+  .btn-link {
+    border-radius: 6px;
+    color: var(--muted);
+    transition: color 150ms var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-link:hover {
+      color: var(--ink);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .collapse-grid {
+      transition: none;
+    }
+  }
+
+  /* Payoff slider */
+  .range-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .range {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    background: transparent;
+    appearance: none;
+    cursor: pointer;
+  }
+  .range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line-strong);
+  }
+  .range::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line-strong);
+  }
+  .range::-webkit-slider-thumb {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    margin-top: -8px;
+    border: 3px solid var(--surface);
+    border-radius: 999px;
+    background: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+    transition: transform 120ms var(--ease-out);
+  }
+  .range::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 3px solid var(--surface);
+    border-radius: 999px;
+    background: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+  .range:active::-webkit-slider-thumb {
+    transform: scale(0.94);
+  }
+  .range:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .range-mark {
+    position: absolute;
+    top: 50%;
+    width: 2px;
+    height: 16px;
+    margin-top: -8px;
+    background: var(--no);
+    pointer-events: none;
   }
 
   /* Probability and depth bars: scaleX from the edge. */

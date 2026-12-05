@@ -6,7 +6,7 @@ import { IconChart, IconLedger, IconShield } from './icons';
 import { useGo } from './CommandMenu';
 import { isCurrent, NAV_LINKS } from './nav';
 
-const ICONS = { '/': IconChart, '/protect': IconShield, '/settled': IconLedger } as const;
+const ICONS = { '/markets': IconChart, '/protect': IconShield, '/settled': IconLedger } as const;
 
 /** The same three destinations as the top tabs, in thumb reach on phones. */
 export function BottomNav() {

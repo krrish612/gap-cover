@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Status, gapMarketAbi } from '@/config/abi';
 import { useChainNow, useDeployment, useWriteState } from '@/hooks/useDeployment';
 import { useGapData, useOffers, type OfferInfo, type WeekendInfo } from '@/hooks/useGapData';
 import { useTx } from '@/hooks/useTx';
 import { useWalletData } from '@/hooks/useWallet';
 import { fillBreakdown } from '@/lib/fees';
+import { useSlideIndicator } from '@/lib/useSlideIndicator';
 import {
   UNIT,
   formatGap,
@@ -22,7 +23,9 @@ import {
 } from '@/lib/format';
 import { DeploymentGate, WalletNotice } from './DeploymentGate';
 import { IconCheck } from './icons';
+import { HistoricalGap } from './HistoricalGap';
 import { PayButton } from './PayButton';
+import { PayoffSimulator } from './PayoffSimulator';
 import { useToasts } from './Toasts';
 import { CardSkeletons, CountdownPill, OddsBar, TxStatus, shortAddress } from './ui';
 
@@ -36,6 +39,45 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 const percentText = (price: bigint): string => `${Number(oddsFromPrice(price)) / 100}%`;
+
+/** The ticket's Buy / Sell / Mint tabs, with one highlight that glides to the active tab. */
+function TicketTabs({
+  active,
+  tradable,
+  offerCount,
+  onSelect,
+  onKeyDown,
+}: {
+  active: Tab;
+  tradable: boolean;
+  offerCount: number;
+  onSelect: (tab: Tab) => void;
+  onKeyDown: (event: KeyboardEvent) => void;
+}) {
+  const { container, indicator } = useSlideIndicator<HTMLDivElement>(active);
+  return (
+    <div ref={container} role="tablist" aria-label="Trade type" className="seg" data-slide onKeyDown={onKeyDown}>
+      <i ref={indicator as RefObject<HTMLElement>} className="slide-bar" aria-hidden="true" />
+      {TABS.map((t) => (
+        <button
+          key={t.id}
+          id={`tab-${t.id}`}
+          type="button"
+          role="tab"
+          aria-selected={active === t.id}
+          aria-controls={`panel-${t.id}`}
+          tabIndex={active === t.id ? 0 : -1}
+          disabled={!tradable && t.id !== 'offers'}
+          className="seg-tab disabled:opacity-40"
+          onClick={() => onSelect(t.id)}
+        >
+          {t.id === 'offers' && offerCount > 0 ? `${t.label} (${offerCount})` : t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 
 /** One side of the book: cheapest first, each row a button that selects the offer to buy. */
 function BookTable({
@@ -193,7 +235,7 @@ function Body({ marketId }: { marketId: number }) {
       <section className="card p-6">
         <h1 className="text-2xl font-semibold">Market not found</h1>
         <p className="mt-2 text-muted">There is no market {marketId} on this network.</p>
-        <Link href="/" className="btn mt-4">
+        <Link href="/markets" className="btn mt-4">
           Back to markets
         </Link>
       </section>
@@ -265,7 +307,7 @@ function Body({ marketId }: { marketId: number }) {
   return (
     <div className="space-y-5">
       <nav aria-label="Breadcrumb" className="hint flex items-center gap-2">
-        <Link href="/" className="inline-flex min-h-[44px] items-center underline">
+        <Link href="/markets" className="inline-flex min-h-[44px] items-center underline">
           Markets
         </Link>
         <span aria-hidden="true">/</span>
@@ -289,6 +331,7 @@ function Body({ marketId }: { marketId: number }) {
               Friday price <span className="num text-ink">{formatPrice(weekend.refPrice)}</span>. YES pays 1 pUSDG if the first price after
               the weekend is {Math.abs(strikeBps) / 100}% or more {strikeBps < 0 ? 'below' : 'above'} it. Otherwise NO pays 1.
             </p>
+            <HistoricalGap symbol={weekend.symbol} strikeBps={strikeBps} className="mt-3" />
             <div className="mt-5">
               <div className="flex items-end justify-between gap-3">
                 <p className="micro">Chance of YES (last trade)</p>
@@ -313,7 +356,7 @@ function Body({ marketId }: { marketId: number }) {
             {open && !tradable && now !== 0 ? (
               <p className="hint mt-4">
                 Trading has closed. You can still cancel your offers and take your tokens back.{' '}
-                <Link href="/" className="inline-flex min-h-[44px] items-center underline">
+                <Link href="/markets" className="inline-flex min-h-[44px] items-center underline">
                   Settle it from Markets.
                 </Link>
               </p>
@@ -402,24 +445,7 @@ function Body({ marketId }: { marketId: number }) {
         </div>
 
         <aside className="card p-4 sm:p-5 lg:sticky lg:top-24" aria-label="Trade">
-          <div role="tablist" aria-label="Trade type" className="seg" onKeyDown={onTabKey}>
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                id={`tab-${t.id}`}
-                type="button"
-                role="tab"
-                aria-selected={active === t.id}
-                aria-controls={`panel-${t.id}`}
-                tabIndex={active === t.id ? 0 : -1}
-                disabled={!tradable && t.id !== 'offers'}
-                className="seg-tab disabled:opacity-40"
-                onClick={() => setTab(t.id)}
-              >
-                {t.id === 'offers' && myOffers.length > 0 ? `${t.label} (${myOffers.length})` : t.label}
-              </button>
-            ))}
-          </div>
+          <TicketTabs active={active} tradable={tradable} offerCount={myOffers.length} onSelect={setTab} onKeyDown={onTabKey} />
 
           <div id={`panel-${active}`} role="tabpanel" aria-labelledby={`tab-${active}`} className="mt-4">
             {active === 'buy' ? (
@@ -475,6 +501,9 @@ function Body({ marketId }: { marketId: number }) {
                       <p className="hint py-2">Enter a whole number from 1 to {formatTokens(chosen.amount)}.</p>
                     )}
                   </dl>
+                  {split && buyQty !== null ? (
+                    <PayoffSimulator side={chosenSide} strikeBps={strikeBps} refPrice={weekend.refPrice} contracts={buyQty} price={chosen.price} />
+                  ) : null}
                   {split && !split.setsOdds ? <p className="hint">Under 10 pUSDG, so this trade will not change the odds.</p> : null}
                   <Steps needed={needsApproval || (split !== null && allowance === undefined)} approved={!needsApproval} />
                   <PayButton
