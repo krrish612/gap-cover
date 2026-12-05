@@ -13,6 +13,7 @@ const config: Config = {
         elevated: tone('elevated'),
         ink: tone('ink'),
         muted: tone('muted'),
+        faint: tone('faint'),
         line: tone('line'),
         'line-strong': tone('line-strong'),
         brand: tone('brand'),

@@ -33,7 +33,7 @@ function Chips({ label, items, onPick }: { label: string; items: { text: string;
         <button
           key={item.text}
           type="button"
-          className="num inline-flex min-h-[44px] items-center justify-center rounded-md border border-line-strong bg-surface px-3 text-sm font-medium transition-[background-color,transform] duration-150 hover:bg-elevated active:scale-[0.97] sm:min-h-[36px]"
+          className="num inline-flex min-h-[44px] items-center justify-center rounded-md border border-line-strong bg-bg px-3 text-sm font-medium transition-[background-color,border-color,transform] duration-150 hover:border-brand/60 hover:bg-elevated active:scale-[0.97] sm:min-h-[36px]"
           onClick={() => onPick(item.value)}
         >
           {item.text}
@@ -92,34 +92,56 @@ function Field({
   );
 }
 
-/** Where a fall liquidates the loan, against the strikes that could cover it. */
+/**
+ * Where a fall liquidates the loan, against the strikes that could cover it. Left is today's price;
+ * the track runs down to the right. Green is safe, red is past liquidation, and the blue band is
+ * where the chosen strike pays YES.
+ */
 function Gauge({ dropBps, strikes, chosen }: { dropBps: number; strikes: readonly number[]; chosen: number | null }) {
   const downs = strikes.filter((s) => s < 0);
   const max = Math.max(dropBps, ...downs.map((s) => -s), 500) * 1.2;
-  const at = (bps: number) => `${Math.min(100, (bps / max) * 100)}%`;
+  const pos = (bps: number) => Math.min(100, (bps / max) * 100);
+  const at = (bps: number) => `${pos(bps)}%`;
   return (
     <div
       role="img"
-      aria-label={`Liquidated by a ${dropBps / 100}% fall.${chosen !== null ? ` Recommended strike ${strikeShort(chosen)}.` : ''}`}
-      className="relative mt-3 h-[86px] select-none"
+      aria-label={`Liquidated by a ${dropBps / 100}% fall.${chosen !== null ? ` Recommended strike ${strikeShort(chosen)}, which pays from a ${-chosen / 100}% fall.` : ''}`}
+      className="relative mt-4 h-[112px] select-none"
     >
-      <div className="absolute left-0 right-0 top-9 h-2 rounded-sm bg-elevated" />
-      <div className="absolute left-0 top-9 h-2 rounded-l-sm bg-yes/50" style={{ width: at(dropBps) }} />
-      <div className="absolute right-0 top-9 h-2 rounded-r-sm bg-no/50" style={{ left: at(dropBps) }} />
-      <span className="micro absolute left-0 top-0">Entry</span>
+      {/* Entry */}
+      <span className="micro absolute left-0 top-0 !text-ink">Entry</span>
+      <span className="absolute left-0 top-[58px] h-3.5 w-3.5 -translate-x-1/2 rounded-full border-2 border-ink bg-bg" />
+
+      {/* The cover zone, above the track */}
+      {chosen !== null ? (
+        <div className="absolute top-[22px] h-[26px] border-t-2 border-brand bg-brand/15" style={{ left: at(-chosen), right: 0 }}>
+          <span className="num absolute left-2 top-1 whitespace-nowrap text-[11px] font-semibold text-brand">YES pays from {strikeShort(chosen)}</span>
+        </div>
+      ) : null}
+
+      {/* The track: safe, then past liquidation */}
+      <div className="absolute left-0 right-0 top-[60px] h-2.5 overflow-hidden rounded-sm bg-elevated">
+        <div className="absolute inset-y-0 left-0 bg-yes/45" style={{ width: at(dropBps) }} />
+        <div className="absolute inset-y-0 right-0 bg-no/55" style={{ left: at(dropBps) }} />
+      </div>
+      <span className="micro absolute left-2 top-[78px] !text-yes-ink">Safe</span>
+
+      {/* Strikes */}
       {downs.map((s) => (
-        <div key={s} className="absolute top-7" style={{ left: at(-s) }}>
-          <div className={`-translate-x-1/2 ${s === chosen ? 'h-6 w-0.5 bg-brand' : 'h-6 w-px bg-line-strong'}`} />
-          <span className={`num absolute left-0 top-[34px] -translate-x-1/2 text-[11px] ${s === chosen ? 'font-semibold text-brand' : 'text-muted'}`}>
+        <div key={s} className="absolute top-[56px]" style={{ left: at(-s) }}>
+          <div className={`-translate-x-1/2 ${s === chosen ? 'h-[18px] w-0.5 bg-brand' : 'h-[18px] w-px bg-line-strong'}`} />
+          <span className={`num absolute left-0 top-[24px] -translate-x-1/2 text-[11px] ${s === chosen ? 'font-bold text-brand' : 'text-muted'}`}>
             {strikeShort(s)}
           </span>
         </div>
       ))}
+
+      {/* The liquidation cliff */}
       <div className="absolute top-0" style={{ left: at(dropBps) }}>
-        <span className="num absolute left-0 top-0 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold text-no-ink">
+        <span className="num absolute left-0 top-0 -translate-x-1/2 whitespace-nowrap rounded-sm bg-no-soft px-1.5 py-0.5 text-[11px] font-bold text-no-ink">
           Liquidated {strikeShort(-dropBps)}
         </span>
-        <div className="absolute left-0 top-5 h-[40px] w-0.5 -translate-x-1/2 bg-no" />
+        <div className="absolute left-0 top-[22px] h-[56px] w-[3px] -translate-x-1/2 rounded-sm bg-no" />
       </div>
     </div>
   );
@@ -132,13 +154,13 @@ function Body() {
   const tx = useTx();
   const gap = useGapData();
   const [assetChoice, setAssetChoice] = useState<number | null>(null);
-  const [loanText, setLoanText] = useState('6000');
+  const [loanText, setLoanText] = useState('7600');
   const [collateralText, setCollateralText] = useState('10000');
   const [limitText, setLimitText] = useState('80');
   const [refText, setRefText] = useState('');
 
   const open = (gap.data?.weekends ?? []).filter((w) => w.status === Status.Open && now !== 0 && now < Number(w.closeTime));
-  const weekend = open.find((w) => w.assetId === assetChoice) ?? open[0];
+  const weekend = open.find((w) => w.assetId === assetChoice) ?? open.find((w) => w.symbol === 'NVDA') ?? open[0];
 
   const loan = parsePusdg(loanText);
   const collateral = parsePusdg(collateralText);
@@ -201,7 +223,7 @@ function Body() {
                     role="radio"
                     aria-checked={on}
                     className={`min-h-[44px] rounded-md border px-5 text-sm font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.97] ${
-                      on ? 'border-ink bg-ink text-brand-ink' : 'border-line-strong bg-surface text-muted hover:text-ink'
+                      on ? 'border-brand bg-brand text-brand-ink' : 'border-line-strong bg-surface text-muted hover:text-ink'
                     }`}
                     onClick={() => setAssetChoice(w.assetId)}
                   >

@@ -2,34 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Swiss institutional. Alabaster canvas, white surfaces, 1px rules. Colour is reserved for market signal. */
+/* Dark protocol. Canvas, one raised surface, one hover surface, 1px hairlines. Cobalt acts; emerald and rose only ever mean YES and NO. */
 :root {
-  --bg: #f7f7f5;
-  --surface: #ffffff;
-  --elevated: #f1f1ed;
-  --line: #e4e4df;
-  --line-strong: #c8c8c1;
-  --ink: #0e0f12;
-  --muted: #5f6368;
-  --brand: #0e0f12;
+  --bg: #080a0f;
+  --surface: #10131b;
+  --elevated: #161b26;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --ink: #f4f6fa;
+  --muted: #8e98a8;
+  --faint: #5a6475;
+  --brand: #3b82f6;
+  --brand-hover: #2563eb;
   --brand-ink: #ffffff;
-  --yes: #059669;
-  --yes-ink: #047857;
-  --yes-soft: #ecfdf5;
-  --no: #dc2626;
-  --no-ink: #b91c1c;
-  --no-soft: #fef2f2;
-  --warn: #854d0e;
-  --warn-soft: #fef9e7;
-  --focus: #0e0f12;
+  --yes: #10b981;
+  --yes-ink: #34d399;
+  --yes-soft: rgba(16, 185, 129, 0.12);
+  --no: #f43f5e;
+  --no-ink: #fb7185;
+  --no-soft: rgba(244, 63, 94, 0.12);
+  --warn: #f59e0b;
+  --warn-soft: rgba(245, 158, 11, 0.1);
+  --focus: #3b82f6;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    -webkit-tap-highlight-color: rgba(14, 15, 18, 0.08);
+    -webkit-tap-highlight-color: rgba(59, 130, 246, 0.16);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scrollbar-color: var(--line-strong) var(--bg);
@@ -63,7 +65,7 @@
     text-wrap: pretty;
   }
   ::selection {
-    background: rgba(14, 15, 18, 0.14);
+    background: rgba(59, 130, 246, 0.35);
     color: var(--ink);
   }
   input,
@@ -93,7 +95,7 @@
     top: -56px;
     z-index: 100;
     padding: 8px 12px;
-    background: var(--ink);
+    background: var(--brand);
     color: var(--brand-ink);
     border-radius: 6px;
     font-weight: 600;
@@ -138,7 +140,7 @@
     font-size: 13px;
   }
 
-  /* Buttons: ink primary, 150ms press. */
+  /* Buttons: cobalt primary, 150ms press. */
   .btn {
     display: inline-flex;
     min-height: 44px;
@@ -148,9 +150,9 @@
     padding: 0 18px;
     border-radius: 6px;
     font-weight: 600;
-    background: var(--ink);
+    background: var(--brand);
     color: var(--brand-ink);
-    border: 1px solid var(--ink);
+    border: 1px solid var(--brand);
     transition:
       background-color 150ms var(--ease-out),
       border-color 150ms var(--ease-out),
@@ -159,8 +161,8 @@
   }
   @media (hover: hover) and (pointer: fine) {
     .btn:hover:not(:disabled) {
-      background: #2a2c33;
-      border-color: #2a2c33;
+      background: var(--brand-hover);
+      border-color: var(--brand-hover);
     }
   }
   .btn:active:not(:disabled) {
@@ -172,35 +174,35 @@
     color: var(--muted);
   }
   .btn-quiet {
-    background: var(--surface);
+    background: transparent;
     color: var(--ink);
     border-color: var(--line-strong);
   }
   @media (hover: hover) and (pointer: fine) {
     .btn-quiet:hover:not(:disabled) {
       background: var(--elevated);
-      border-color: var(--ink);
+      border-color: rgba(255, 255, 255, 0.28);
     }
   }
   .btn-quiet:disabled {
-    background: var(--surface);
+    background: transparent;
   }
   .btn-yes {
-    background: var(--yes-ink);
-    border-color: var(--yes-ink);
+    background: #059669;
+    border-color: #059669;
   }
   .btn-no {
-    background: var(--no);
-    border-color: var(--no);
+    background: #e11d48;
+    border-color: #e11d48;
   }
   @media (hover: hover) and (pointer: fine) {
     .btn-yes:hover:not(:disabled) {
-      background: #065f46;
-      border-color: #065f46;
+      background: #047857;
+      border-color: #047857;
     }
     .btn-no:hover:not(:disabled) {
-      background: var(--no-ink);
-      border-color: var(--no-ink);
+      background: #be123c;
+      border-color: #be123c;
     }
   }
   .btn-block {
@@ -214,7 +216,7 @@
     padding: 0 12px;
     border-radius: 6px;
     border: 1px solid var(--line-strong);
-    background: var(--surface);
+    background: var(--bg);
     color: var(--ink);
     font-size: 16px;
     transition: border-color 150ms var(--ease-out);
@@ -224,7 +226,7 @@
     opacity: 0.85;
   }
   .field:focus-visible {
-    border-color: var(--ink);
+    border-color: var(--brand);
     outline-offset: 0;
   }
   .field[aria-invalid='true'] {
@@ -246,9 +248,9 @@
     transition: border-color 150ms var(--ease-out);
   }
   .field-big:focus-visible {
-    border-bottom-color: var(--ink);
+    border-bottom-color: var(--brand);
     outline: none;
-    box-shadow: 0 1px 0 var(--ink);
+    box-shadow: 0 1px 0 var(--brand);
     border-radius: 0;
   }
   .field-big[aria-invalid='true'] {
@@ -258,7 +260,7 @@
   select.field {
     appearance: none;
     padding-right: 36px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235f6368' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238e98a8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 12px center;
   }
@@ -323,7 +325,7 @@
     top: auto;
     bottom: -11px;
     height: 2px;
-    background: var(--ink);
+    background: var(--brand);
   }
   /* Until the indicator has been placed, the active link carries its own underline. */
   nav[data-slide]:not([data-ready]) a[aria-current='page']::after {
@@ -332,14 +334,14 @@
     inset-inline: 14px;
     bottom: -11px;
     height: 2px;
-    background: var(--ink);
+    background: var(--brand);
   }
   .seg .slide-bar {
     top: 3px;
     bottom: 3px;
     border-radius: 6px;
-    background: var(--surface);
-    box-shadow: 0 0 0 1px var(--line);
+    background: var(--elevated);
+    box-shadow: 0 0 0 1px var(--line-strong);
   }
   .seg[data-ready] .seg-tab[aria-selected='true'],
   .seg[data-ready] .seg-tab[aria-checked='true'] {
@@ -354,7 +356,8 @@
     gap: 2px;
     padding: 3px;
     border-radius: 8px;
-    background: var(--elevated);
+    background: var(--bg);
+    box-shadow: inset 0 0 0 1px var(--line);
   }
   .seg-tab {
     position: relative;
@@ -372,9 +375,9 @@
   }
   .seg-tab[aria-selected='true'],
   .seg-tab[aria-checked='true'] {
-    background: var(--surface);
+    background: var(--elevated);
     color: var(--ink);
-    box-shadow: 0 0 0 1px var(--line);
+    box-shadow: 0 0 0 1px var(--line-strong);
   }
   @media (hover: hover) and (pointer: fine) {
     .seg-tab:hover {
@@ -498,15 +501,21 @@
 
   /* The strike ribbon. */
   .ribbon-cell {
-    transition: background-color 150ms var(--ease-out);
+    transition:
+      background-color 150ms var(--ease-out),
+      border-color 150ms var(--ease-out),
+      transform 150ms var(--ease-out);
   }
   @media (hover: hover) and (pointer: fine) {
     a.ribbon-cell:hover {
       background: var(--elevated);
+      border-color: var(--line-strong);
+      transform: translateY(-2px);
     }
   }
   a.ribbon-cell:active {
     background: var(--elevated);
+    transform: scale(0.98);
   }
 
   /* Bottom nav on phones */
@@ -535,7 +544,7 @@
   }
   .bottom-nav a[aria-current='page'] {
     color: var(--ink);
-    box-shadow: inset 0 2px 0 var(--ink);
+    box-shadow: inset 0 2px 0 var(--brand);
   }
 
   /* RainbowKit's button is 40px by default; hold it to the 44px tap floor. */
@@ -614,8 +623,9 @@
     gap: 12px;
     padding: 6px 8px 6px 16px;
     border-radius: 8px;
-    background: var(--ink);
-    color: var(--brand-ink);
+    background: var(--elevated);
+    color: var(--ink);
+    box-shadow: 0 0 0 1px var(--line-strong), 0 12px 32px rgba(0, 0, 0, 0.5);
     font-size: 14px;
     font-weight: 600;
     transition:
@@ -626,7 +636,7 @@
     min-height: 40px;
     padding: 0 12px;
     border-radius: 6px;
-    color: var(--brand-ink);
+    color: var(--ink);
     font-weight: 700;
     text-decoration: underline;
     text-underline-offset: 4px;
@@ -659,7 +669,7 @@
     overscroll-behavior: contain;
   }
   .cmd-dialog::backdrop {
-    background: rgba(14, 15, 18, 0.4);
+    background: rgba(0, 0, 0, 0.64);
   }
   .cmd-sheet {
     display: flex;

@@ -136,25 +136,25 @@ function ClaimBanner({ claims, tx }: { claims: Claim[]; tx: Tx }) {
   }
 
   return (
-    <section className="rounded-lg bg-ink p-5 text-brand-ink sm:p-6" aria-labelledby="claim-title">
+    <section className="rounded-lg border border-yes/30 bg-yes-soft p-5 sm:p-6" aria-labelledby="claim-title">
       <div className="flex flex-wrap items-center justify-between gap-5">
         <div className="flex items-start gap-3">
-          <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-yes text-white">
+          <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-yes text-bg">
             <IconCheck size={14} />
           </span>
           <div>
-            <h2 id="claim-title" className="micro !text-white/70">
+            <h2 id="claim-title" className="micro !text-yes-ink">
               Claimable payouts
             </h2>
             <p className="num mt-1 text-3xl font-semibold tracking-[-0.03em]">{formatPusdg(total)} pUSDG</p>
-            <p className="mt-1 text-[13px] text-white/70">
+            <p className="mt-1 text-[13px] text-muted">
               {claims.length} {claims.length === 1 ? 'payout' : 'payouts'} from winning or voided tokens.
             </p>
           </div>
         </div>
         <button
           type="button"
-          className="btn w-full !border-white !bg-white !text-ink hover:!bg-elevated sm:w-auto"
+          className="btn w-full sm:w-auto"
           disabled={!write.ready || tx.busy}
           onClick={() => void claimAll()}
         >

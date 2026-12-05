@@ -269,7 +269,7 @@ Rules: show prices as percentages ("12% chance"); show "no odds yet" when odds a
 
 For each open weekend past `closeTime`, the Markets page shows a **Settle** action (with the days left before anyone can void it), so winners do not depend on the keeper.
 
-**Quickstart.** On `/markets`, a visitor with no wallet connected, or a wallet holding 0 pUSDG, sees three steps: connect a wallet, mint 1,000 play pUSDG (the faucet, inline), then pick a strike or hedge a loan. It is open until the wallet is funded, then collapses to one line the visitor can reopen. It is hidden when no deployment is configured.
+**Quickstart.** On `/markets`, under a compact terminal header (title, live countdown to the close, and one action: mint 1,000 play pUSDG, or connect a wallet when none is connected), a single 44px strip shows three steps: connect a wallet, mint 1,000 play pUSDG (the faucet), then pick a strike or hedge a loan. Steps light up as they are done. The strip is collapsed by default; its chevron opens the actions for each step. It is hidden when no deployment is configured. Each strike tile shows the chance of YES and the contracts for sale on both sides, or "Post first offer" when nothing is offered. These come from chain state only.
 
 **Historical context.** `web/src/lib/historical-gaps.ts` holds the 69 measured weekends (23 each for NVDA, AAPL and SPY, from `data/gaps-*.csv`) and the O-01 finding (24/5 feeds silent in 23 of 23 weekends; the 24/7 feed published mid-weekend in 4 of 4). A test reads the CSVs and fails if the module drifts from them. The app shows only these measured numbers, as context for the odds, and never presents them as a forecast. The landing chart's "Earnings shock" scenario is illustrative and is labelled so.
 

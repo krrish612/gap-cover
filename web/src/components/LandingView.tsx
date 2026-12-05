@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { Status } from '@/config/abi';
 import { chainName } from '@/config/chains';
@@ -22,7 +23,7 @@ function ChainPill({ onDark }: { onDark?: boolean }) {
   return (
     <p
       className={`inline-flex min-h-[32px] items-center gap-2 rounded-sm px-3 text-[13px] font-semibold ${
-        onDark ? 'bg-white/10 text-white' : 'bg-elevated text-ink'
+        onDark ? 'border border-line-strong bg-bg text-ink' : 'bg-elevated text-ink'
       }`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${deployment ? 'bg-yes' : 'bg-muted'}`} aria-hidden="true" />
@@ -33,7 +34,13 @@ function ChainPill({ onDark }: { onDark?: boolean }) {
 
 export function LandingView() {
   return (
-    <div className="space-y-24 md:space-y-32">
+    <div className="relative space-y-24 md:space-y-32">
+      {/* The one atmospheric light on the site: a faint cobalt spotlight behind the hero. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 -top-24 -z-10 h-[560px]"
+        style={{ background: 'radial-gradient(ellipse 70% 60% at 50% 0%, rgba(59,130,246,0.08), transparent 70%)' }}
+      />
       <section aria-labelledby="hero-title" className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-14">
         <div>
           <h1 id="hero-title" className="text-[40px] leading-[1.04] sm:text-5xl md:text-[52px]">
@@ -45,7 +52,7 @@ export function LandingView() {
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link href="/markets" className="btn px-6 sm:min-w-[160px]">
-              Start Now <span aria-hidden="true">→</span>
+              Start Now <ArrowRight size={16} aria-hidden="true" />
             </Link>
             <Link href="/protect" className="btn btn-quiet px-6">
               Protect a Loan
@@ -59,19 +66,19 @@ export function LandingView() {
 
       <ResearchBand />
 
-      <section aria-labelledby="close-title" className="rounded-lg bg-ink px-6 py-12 text-brand-ink sm:px-12 sm:py-16">
+      <section aria-labelledby="close-title" className="rounded-lg border border-line bg-surface px-6 py-12 sm:px-12 sm:py-16">
         <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
           <div>
             <h2 id="close-title" className="max-w-[18ch] text-3xl sm:text-4xl">
               Open this weekend&apos;s markets.
             </h2>
-            <p className="mt-3 max-w-[44ch] text-white/70">Play pUSDG on a test network. Nothing here is worth anything, and nothing is real money.</p>
+            <p className="mt-3 max-w-[44ch] text-muted">Play pUSDG on a test network. Nothing here is worth anything, and nothing is real money.</p>
             <div className="mt-6">
               <ChainPill onDark />
             </div>
           </div>
-          <Link href="/markets" className="btn w-full !border-white !bg-white !text-ink hover:!bg-elevated md:w-auto md:min-w-[180px]">
-            Start Now <span aria-hidden="true">→</span>
+          <Link href="/markets" className="btn w-full md:w-auto md:min-w-[180px]">
+            Start Now <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </div>
       </section>

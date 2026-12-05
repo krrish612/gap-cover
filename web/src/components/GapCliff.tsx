@@ -171,7 +171,7 @@ export function GapCliff() {
                 aria-checked={strike === s}
                 onClick={() => setStrike(s)}
                 className={`num inline-flex min-h-[44px] min-w-[60px] items-center justify-center rounded-md border px-3 text-sm font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.97] ${
-                  strike === s ? 'border-ink bg-ink text-brand-ink' : 'border-line-strong bg-surface text-muted hover:text-ink'
+                  strike === s ? 'border-brand bg-brand text-brand-ink' : 'border-line-strong bg-surface text-muted hover:text-ink'
                 }`}
               >
                 −{Math.abs(s) / 100}%
@@ -227,7 +227,7 @@ export function GapCliff() {
 
         <g data-label="lock">
           <circle cx={X_LOCK} cy={Y_REF} r="5" fill="var(--ink)" />
-          <text x={X_LOCK - 8} y={Y_REF - 14} textAnchor="end" fontSize="15" fontWeight="700" className="num">
+          <text x={X_LOCK - 8} y={Y_REF - 14} textAnchor="end" fontSize="15" fontWeight="700" className="num" fill="var(--ink)" stroke="var(--bg)" strokeWidth="5" paintOrder="stroke">
             {dollars(REF)} lock-in
           </text>
         </g>
@@ -238,7 +238,7 @@ export function GapCliff() {
         </g>
         <g data-label="open">
           <circle cx={X_OPEN} cy={openY} r="5" fill={hit ? 'var(--no)' : 'var(--yes)'} />
-          <text x={X_OPEN + 10} y={openY + (openY > Y_REF ? 28 : -14)} fontSize="15" fontWeight="700" className="num" stroke="var(--bg)" strokeWidth="5" paintOrder="stroke">
+          <text x={X_OPEN + 10} y={openY + (openY > Y_REF ? 28 : -14)} fontSize="15" fontWeight="700" className="num" fill={hit ? 'var(--no-ink)' : 'var(--yes-ink)'} stroke="var(--bg)" strokeWidth="5" paintOrder="stroke">
             {dollars(open)}
           </text>
         </g>

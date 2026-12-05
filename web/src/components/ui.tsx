@@ -73,7 +73,7 @@ export function PageHeader({ title, children, aside }: { title: string; children
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-3xl font-extrabold text-brand sm:text-4xl">{title}</h1>
+        <h1 className="text-3xl font-extrabold text-ink sm:text-4xl">{title}</h1>
         {children ? <p className="mt-3 max-w-xl text-muted">{children}</p> : null}
       </div>
       {aside}

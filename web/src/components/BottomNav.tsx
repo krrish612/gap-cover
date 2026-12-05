@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { IconChart, IconLedger, IconShield } from './icons';
+import { BarChart3, ReceiptText, ShieldCheck } from 'lucide-react';
 import { useGo } from './CommandMenu';
 import { isCurrent, NAV_LINKS } from './nav';
 
-const ICONS = { '/markets': IconChart, '/protect': IconShield, '/settled': IconLedger } as const;
+const ICONS = { '/markets': BarChart3, '/protect': ShieldCheck, '/settled': ReceiptText } as const;
 
 /** The same three destinations as the top tabs, in thumb reach on phones. */
 export function BottomNav() {
@@ -29,7 +29,7 @@ export function BottomNav() {
             }}
             className="gap-2"
           >
-            <Icon size={18} />
+            <Icon size={18} aria-hidden="true" />
             {link.short}
           </Link>
         );

@@ -15,7 +15,7 @@ export function Header() {
   const activeHref = NAV_LINKS.find((l) => isCurrent(pathname, l.href))?.href ?? null;
   const { container: navRef, indicator: navBar } = useSlideIndicator<HTMLElement>(activeHref, 14);
   return (
-    <header className="site-header sticky top-0 z-30 border-b border-line bg-surface">
+    <header className="site-header sticky top-0 z-30 border-b border-line bg-bg">
       <div className="mx-auto grid h-16 max-w-[1160px] grid-cols-[auto_1fr_auto] items-center gap-3 px-4 sm:px-6">
         <Link href="/" className="-ml-1 inline-flex min-h-[44px] items-center gap-2.5 pr-2 text-ink">
           <svg width="26" height="18" viewBox="0 0 26 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true">
