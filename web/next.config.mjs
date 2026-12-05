@@ -1,11 +1,25 @@
 /** @type {import('next').NextConfig} */
-// Safe response headers. No Content-Security-Policy: wallet libraries load scripts and frames
+// Safe response headers. The Content-Security-Policy is report-only: wallet libraries load scripts and frames
 // from several origins, and Next's inline scripts need a nonce setup this prototype does not have.
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  // Report-only: the browser logs what a policy would block and blocks nothing. Tighten it once the console is quiet.
+  {
+    key: 'Content-Security-Policy-Report-Only',
+    value: [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "font-src 'self' data: https:",
+      "connect-src 'self' https: wss:",
+      "img-src 'self' data: https:",
+      'frame-src https:',
+      "frame-ancestors 'none'",
+    ].join('; '),
+  },
 ];
 
 const nextConfig = {
